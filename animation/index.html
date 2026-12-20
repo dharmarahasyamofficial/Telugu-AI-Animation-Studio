@@ -1,0 +1,461 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Telugu AI Animation Studio</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #101522;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+header {
+    padding: 16px 22px;
+    background: #1b2435;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+header h2 {
+    margin: 0;
+    font-size: 20px;
+}
+
+main {
+    max-width: 1100px;
+    margin: auto;
+    padding: 20px;
+}
+
+#viewer {
+    height: 540px;
+    width: 100%;
+    background: #202b3b;
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+}
+
+#viewer canvas {
+    display: block;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+button {
+    border: 0;
+    border-radius: 7px;
+    padding: 12px 18px;
+    background: #496bdf;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #6685f0;
+}
+
+#subtitle {
+    position: absolute;
+    bottom: 20px;
+    left: 5%;
+    width: 90%;
+    text-align: center;
+    font-size: 22px;
+    font-weight: bold;
+    color: white;
+    text-shadow: 2px 2px 5px black;
+    pointer-events: none;
+}
+
+#status {
+    color: #aabbd6;
+    margin-top: 15px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h2>🎬 Telugu AI Animation Studio</h2>
+    <span>3D Animation Preview</span>
+</header>
+
+<main>
+
+    <h3>Scene Preview</h3>
+
+    <div id="viewer">
+        <div id="subtitle">Welcome to Telugu AI Animation Studio</div>
+    </div>
+
+    <div class="controls">
+        <button onclick="loadScene(1)">Scene 1: Palace</button>
+        <button onclick="loadScene(2)">Scene 2: Forest</button>
+        <button onclick="playAnimation()">▶ Play</button>
+        <button onclick="pauseAnimation()">⏸ Pause</button>
+    </div>
+
+    <p id="status">Initializing 3D animation...</p>
+
+</main>
+
+<script type="importmap">
+{
+    "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+    }
+}
+</script>
+
+<script type="module">
+
+import * as THREE from "three";
+
+let scene, camera, renderer;
+let ramudu, sita;
+let clock;
+let currentScene = 1;
+let isPlaying = true;
+
+const subtitle = document.getElementById("subtitle");
+const status = document.getElementById("status");
+
+function createMaterial(color) {
+    return new THREE.MeshStandardMaterial({
+        color: color,
+        roughness: 0.8
+    });
+}
+
+function createCharacter(name, clothesColor, skinColor, x) {
+
+    const character = new THREE.Group();
+
+    const clothes = createMaterial(clothesColor);
+    const skin = createMaterial(skinColor);
+    const dark = createMaterial(0x251a15);
+    const gold = createMaterial(0xffc928);
+
+    // Body
+    const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.55, 1.35, 16),
+        clothes
+    );
+    body.position.y = 1.35;
+    character.add(body);
+
+    // Head
+    const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.38, 24, 24),
+        skin
+    );
+    head.position.y = 2.35;
+    character.add(head);
+
+    // Hair
+    const hair = new THREE.Mesh(
+        new THREE.SphereGeometry(0.39, 20, 12, 0, Math.PI * 2, 0, 0.8),
+        dark
+    );
+    hair.position.y = 2.48;
+    character.add(hair);
+
+    // Eyes
+    for (const eyeX of [-0.13, 0.13]) {
+        const eye = new THREE.Mesh(
+            new THREE.SphereGeometry(0.035, 12, 12),
+            dark
+        );
+        eye.position.set(eyeX, 2.36, 0.34);
+        character.add(eye);
+    }
+
+    // Arms
+    for (const side of [-1, 1]) {
+        const arm = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.12, 0.13, 0.95, 12),
+            skin
+        );
+        arm.position.set(side * 0.52, 1.45, 0);
+        arm.rotation.z = side * -0.2;
+        character.add(arm);
+    }
+
+    // Legs
+    for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.16, 0.18, 0.85, 12),
+            clothes
+        );
+        leg.position.set(side * 0.23, 0.42, 0);
+        character.add(leg);
+    }
+
+    // Crown for Ramudu
+    if (name === "రాముడు") {
+        const crown = new THREE.Mesh(
+            new THREE.ConeGeometry(0.27, 0.48, 5),
+            gold
+        );
+        crown.position.y = 2.85;
+        character.add(crown);
+    }
+
+    // Hair decoration for Sita
+    if (name === "సీత") {
+        const ornament = new THREE.Mesh(
+            new THREE.SphereGeometry(0.12, 16, 16),
+            gold
+        );
+        ornament.position.set(0, 2.72, 0.05);
+        character.add(ornament);
+    }
+
+    character.position.x = x;
+    character.userData.characterName = name;
+
+    return character;
+}
+
+function createEnvironment(type) {
+
+    const groundColor = type === "forest"
+        ? 0x245b32
+        : 0xbba77a;
+
+    const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(40, 40),
+        createMaterial(groundColor)
+    );
+
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.05;
+    scene.add(ground);
+
+    if (type === "palace") {
+
+        scene.background = new THREE.Color(0x8eafda);
+
+        // Palace pillars
+        for (let x = -5; x <= 5; x += 2.5) {
+
+            const pillar = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.25, 0.3, 4, 16),
+                createMaterial(0xe8d2a0)
+            );
+
+            pillar.position.set(x, 2, -3);
+            scene.add(pillar);
+        }
+
+        const wall = new THREE.Mesh(
+            new THREE.BoxGeometry(13, 4, 0.5),
+            createMaterial(0xd9bd83)
+        );
+
+        wall.position.set(0, 2, -4);
+        scene.add(wall);
+
+    } else {
+
+        scene.background = new THREE.Color(0x87b9df);
+
+        // Procedural forest trees
+        for (let i = 0; i < 20; i++) {
+
+            const x = (Math.random() - 0.5) * 18;
+            const z = -2 - Math.random() * 10;
+
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.18, 0.25, 2, 10),
+                createMaterial(0x604126)
+            );
+
+            trunk.position.set(x, 1, z);
+            scene.add(trunk);
+
+            const leaves = new THREE.Mesh(
+                new THREE.ConeGeometry(1.2, 2.5, 10),
+                createMaterial(0x17632c)
+            );
+
+            leaves.position.set(x, 2.9, z);
+            scene.add(leaves);
+        }
+    }
+}
+
+function clearScene() {
+
+    while (scene.children.length > 0) {
+
+        const object = scene.children[0];
+
+        scene.remove(object);
+
+        object.traverse(child => {
+            if (child.geometry) child.geometry.dispose();
+
+            if (child.material) {
+                if (Array.isArray(child.material)) {
+                    child.material.forEach(m => m.dispose());
+                } else {
+                    child.material.dispose();
+                }
+            }
+        });
+    }
+}
+
+function init() {
+
+    scene = new THREE.Scene();
+
+    camera = new THREE.PerspectiveCamera(
+        45,
+        document.getElementById("viewer").clientWidth / 540,
+        0.1,
+        100
+    );
+
+    camera.position.set(0, 3.3, 10);
+    camera.lookAt(0, 1.4, 0);
+
+    renderer = new THREE.WebGLRenderer({
+        antialias: true
+    });
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(
+        document.getElementById("viewer").clientWidth,
+        540
+    );
+
+    document.getElementById("viewer").appendChild(renderer.domElement);
+
+    const light = new THREE.DirectionalLight(0xffffff, 2);
+    light.position.set(4, 8, 5);
+    scene.add(light);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+
+    clock = new THREE.Clock();
+
+    loadScene(1);
+    animate();
+
+}
+
+function loadScene(number) {
+
+    currentScene = number;
+
+    clearScene();
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+
+    const light = new THREE.DirectionalLight(0xffffff, 2);
+    light.position.set(4, 8, 5);
+    scene.add(light);
+
+    if (number === 1) {
+
+        createEnvironment("palace");
+
+        ramudu = createCharacter("రాముడు", 0xe6b92d, 0xb8754e, -1.2);
+        sita = createCharacter("సీత", 0xb92d45, 0xb8754e, 1.2);
+
+        scene.add(ramudu);
+        scene.add(sita);
+
+        subtitle.textContent = "రాముడు: నువ్వు ఎవరు?";
+        status.textContent = "Scene 1: Royal Palace | రాముడు and సీత";
+
+    } else {
+
+        createEnvironment("forest");
+
+        ramudu = createCharacter("రాముడు", 0xe6b92d, 0xb8754e, 0);
+
+        scene.add(ramudu);
+
+        sita = null;
+
+        subtitle.textContent = "రాముడు: మనం రాజ్యాన్ని కాపాడుకోవాలి.";
+        status.textContent = "Scene 2: Dense Green Forest | రాముడు";
+
+    }
+}
+
+function playAnimation() {
+    isPlaying = true;
+    status.textContent += " | Animation playing";
+}
+
+function pauseAnimation() {
+    isPlaying = false;
+    status.textContent += " | Paused";
+}
+
+function animate() {
+
+    requestAnimationFrame(animate);
+
+    const delta = clock.getDelta();
+    const elapsed = clock.elapsedTime;
+
+    if (isPlaying && ramudu) {
+
+        ramudu.position.y = Math.sin(elapsed * 2) * 0.04;
+
+        ramudu.rotation.y = Math.sin(elapsed) * 0.08;
+
+        if (sita) {
+            sita.position.y = Math.sin(elapsed * 2 + 1) * 0.04;
+            sita.rotation.y = Math.sin(elapsed + 1) * 0.08;
+        }
+    }
+
+    renderer.render(scene, camera);
+}
+
+window.loadScene = loadScene;
+window.playAnimation = playAnimation;
+window.pauseAnimation = pauseAnimation;
+
+window.addEventListener("resize", () => {
+
+    const width = document.getElementById("viewer").clientWidth;
+
+    camera.aspect = width / 540;
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(width, 540);
+});
+
+init();
+
+</script>
+
+</body>
+</html>
