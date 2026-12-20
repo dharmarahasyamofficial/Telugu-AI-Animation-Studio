@@ -1,5 +1,5 @@
 
-name: Python Tests
+name: Python and JavaScript Tests
 
 on:
   push:
@@ -19,5 +19,13 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Run character detector tests
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Python tests
         run: python -m unittest discover -s tests -v
+
+      - name: Run JavaScript tests
+        run: node --test characters/test_character_detector.js
