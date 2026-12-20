@@ -1,20 +1,18 @@
-// Telugu AI Animation Studio — Worker v2 (rule-based parser, no AI)
+// Telugu AI Animation Studio — Worker v2.1 (rule-based parser, no AI)
 
-const SECTION_NAMES = ["STORY", "CHARACTER DETAILS", "SCENE DETAILS", "VIDEO PROMPT"];
 const CHAR_KEYS = ["gender", "role", "relationship", "body", "dress", "appearance", "voice"];
+const SCENE_KEYS = ["background", "environment", "camera", "characters", "dialogues", "narration"];
 const DEFAULT_STYLE = "Cinematic 3D animation, warm lighting, smooth camera movement";
 
 const USAGE =
-  "⚠️ Please send /create with these sections, each header on its own line:\n\n" +
-  "STORY:\n(dialogues like రాముడు: ...)\n\n" +
-  "CHARACTER DETAILS:\nరాముడు:\nGender: Male\nRole: Prince\nDress: ...\n\n" +
-  "SCENE DETAILS:\nScene 1:\nBackground: ...\nCharacters: రాముడు and సీత\n" +
-  "Camera: ...\nDialogues:\nరాముడు: ...\n\n" +
+  "⚠️ Send /create with these sections, each header on its own line:\n\n" +
+  "STORY:\n...\n\nCHARACTER DETAILS:\nరాముడు: description\n\n" +
+  "SCENE DETAILS:\nScene 1: background description\nరాముడు: dialogue\n\n" +
   "VIDEO PROMPT: (optional)";
 
 function splitSections(text) {
   const body = text.replace(/\r/g, "").replace(/^\s*\/create(@\w+)?/i, "");
-  const re = /^[ \t]*(STORY|CHARACTER DETAILS|SCENE DETAILS|VIDEO PROMPT)[ \t]*:[ \t]*$/gim;
+  const re = /^[ \t]*(STORY|CHARACTER DETAILS|SCENE DETAILS|VIDEO PROMPT)[ \t]*:/gim;
   const marks = [];
   let m;
   while ((m = re.exec(body)) !== null) {
@@ -28,11 +26,20 @@ function splitSections(text) {
   return out;
 }
 
+function inferGender(name, text, explicit) {
+  const g = (explicit || "").toLowerCase();
+  if (g.startsWith("m")) return "male";
+  if (g.startsWith("f")) return "female";
+  if (/చీర|saree|sari|princess|queen|యువరాణి|రాణి|female/i.test(text)) return "female";
+  if (/డు$/.test(name)) return "male";
+  return "unknown";
+}
+
 function parseCharacters(text) {
-  const characters = [];
+  const raw = [];
   let cur = null;
-  for (const raw of text.split("\n")) {
-    const line = raw.trim();
+  for (const line0 of text.split("\n")) {
+    const line = line0.trim();
     if (!line) continue;
     const m = line.match(/^([^:]+?)\s*:\s*(.*)$/);
     if (!m) continue;
@@ -40,42 +47,43 @@ function parseCharacters(text) {
     const value = m[2].trim();
     if (CHAR_KEYS.includes(key) && cur) {
       cur[key] = value;
-    } else if (value === "") {
-      cur = { name: m[1].trim() };
-      characters.push(cur);
+    } else {
+      cur = { name: m[1].trim(), free: value };
+      raw.push(cur);
     }
   }
-  return characters.map((c, i) => {
-    const g = (c.gender || "").toLowerCase();
-    const gender = g.startsWith("m") ? "male" : g.startsWith("f") ? "female" : "unknown";
-    const isNarrator = /narrator/i.test(c.role || "");
+  return raw.map((c, i) => {
+    const all = [c.name, c.role, c.voice, c.free].join(" ");
+    const isNarrator = /కథకుడు|narrator|నేపథ్య స్వరం/i.test(all);
     return {
       character_id: "CHAR-" + String(i + 1).padStart(3, "0"),
       name: c.name,
-      gender,
-      role: c.role || "",
+      gender: inferGender(c.name, all, c.gender),
+      role: c.role || (isNarrator ? "Narrator" : ""),
       relationship: c.relationship || "",
       body: c.body || "",
       dress: c.dress || "",
       appearance: c.appearance || "",
       voice: c.voice || "",
+      description: c.free || "",
       is_narrator: isNarrator
     };
   });
 }
 
-function parseScenes(text) {
+function parseScenes(text, characters) {
+  const byName = new Map(characters.map(c => [c.name, c]));
   const scenes = [];
   let scene = null;
   let mode = null;
-  for (const raw of text.split("\n")) {
-    const line = raw.trim();
+  for (const line0 of text.split("\n")) {
+    const line = line0.trim();
     if (!line) continue;
-    const sm = line.match(/^scene\s*(\d+)\s*:?\s*$/i);
+    const sm = line.match(/^scene\s*(\d+)\s*:?\s*(.*)$/i);
     if (sm) {
       scene = {
         number: parseInt(sm[1], 10),
-        background: "",
+        background: sm[2].trim(),
         environment: "",
         characters: [],
         camera: "",
@@ -89,22 +97,32 @@ function parseScenes(text) {
     const m = line.match(/^([^:]+?)\s*:\s*(.*)$/);
     if (!m) continue;
     const key = m[1].trim().toLowerCase();
+    const speaker = m[1].trim();
     const value = m[2].trim();
-    if (key === "background" || key === "environment" || key === "camera") {
-      scene[key] = value;
-      mode = null;
-    } else if (key === "characters") {
-      scene.characters = value
-        .split(/\s+and\s+|,|మరియు/i)
-        .map(s => s.trim())
-        .filter(Boolean);
-      mode = null;
-    } else if (key === "dialogues") {
-      mode = "dialogue";
-    } else if (key === "narration") {
-      mode = "narration";
-    } else if (mode && value) {
-      scene.dialogues.push({ speaker: m[1].trim(), text: value, type: mode });
+    if (SCENE_KEYS.includes(key)) {
+      if (key === "characters") {
+        scene.characters = value.split(/\s+and\s+|,|మరియు/i).map(s => s.trim()).filter(Boolean);
+      } else if (key === "dialogues") {
+        mode = "dialogue";
+      } else if (key === "narration") {
+        mode = "narration";
+      } else {
+        scene[key] = value;
+      }
+    } else if (value) {
+      const ch = byName.get(speaker);
+      const type = ch && ch.is_narrator ? "narration" : (mode || "dialogue");
+      scene.dialogues.push({ speaker, text: value, type });
+    }
+  }
+  for (const s of scenes) {
+    if (!s.characters.length) {
+      const set = new Set();
+      for (const d of s.dialogues) {
+        const ch = byName.get(d.speaker);
+        if (ch && !ch.is_narrator) set.add(d.speaker);
+      }
+      s.characters = [...set];
     }
   }
   return scenes;
@@ -119,16 +137,13 @@ function validateProject(characters, scenes) {
   for (const c of characters) {
     if (seen.has(c.name)) errors.push("Duplicate character: " + c.name);
     seen.add(c.name);
-    if (c.gender === "unknown" && !c.is_narrator) {
-      errors.push("Gender missing for: " + c.name);
-    }
   }
   for (const s of scenes) {
-    if (!s.background) errors.push("Scene " + s.number + ": Background missing.");
+    if (!s.background) errors.push("Scene " + s.number + ": background missing.");
+    if (!s.dialogues.length) errors.push("Scene " + s.number + ": no dialogues or narration.");
     for (const n of s.characters) {
       if (!names.has(n)) errors.push("Scene " + s.number + ": unknown character " + n);
     }
-    if (!s.dialogues.length) errors.push("Scene " + s.number + ": no dialogues or narration.");
     for (const d of s.dialogues) {
       if (!names.has(d.speaker)) {
         errors.push("Scene " + s.number + ": unknown speaker " + d.speaker);
@@ -162,7 +177,7 @@ async function handleCreate(text, message, env) {
   }
 
   const characters = parseCharacters(characterDetails);
-  const scenes = parseScenes(sceneDetails);
+  const scenes = parseScenes(sceneDetails, characters);
   const errors = validateProject(characters, scenes);
   if (errors.length) {
     return "❌ Please fix these problems and send /create again:\n\n• " +
@@ -211,25 +226,28 @@ async function handleCreate(text, message, env) {
         c.role,
         c.gender,
         c.gender === "unknown" ? "undetermined" : c.gender,
-        [c.body, c.dress, c.appearance].filter(Boolean).join(" | "),
+        [c.description, c.body, c.dress, c.appearance].filter(Boolean).join(" | "),
         "user-supplied"
       ).run();
     }
   } catch (error) {
     console.error("D1 save failed:", error);
-    return "❌ Your project could not be saved. Please try again later.";
+    return "❌ Your project could not be saved: " + String(error.message || error).slice(0, 200);
   }
 
   const dialogueCount = scenes.reduce((n, s) => n + s.dialogues.length, 0);
   const charList = characters
-    .map(c => "• " + c.name + (c.is_narrator ? " (narrator)" : ""))
+    .map(c => "• " + c.name + " [" + c.gender + "]" + (c.is_narrator ? " (narrator)" : ""))
+    .join("\n");
+  const sceneList = scenes
+    .map(s => "• Scene " + s.number + ": " + s.dialogues.length + " lines")
     .join("\n");
 
   return (
     "✅ Project saved and validated!\n\n" +
     "🎬 Project ID: " + projectId + "\n" +
     "👥 Characters: " + characters.length + "\n" + charList + "\n" +
-    "🎞 Scenes: " + scenes.length + "\n" +
+    "🎞 Scenes: " + scenes.length + "\n" + sceneList + "\n" +
     "💬 Dialogue lines: " + dialogueCount + "\n\n" +
     "📌 Status: parsed\n" +
     "🎬 Next stage: video rendering (not connected yet)."
@@ -241,7 +259,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/") {
-      return new Response("Telugu AI Animation Studio is running!");
+      return new Response("Telugu AI Animation Studio is running! (v2.1)");
     }
 
     if (request.method === "POST" && url.pathname === "/setup") {
