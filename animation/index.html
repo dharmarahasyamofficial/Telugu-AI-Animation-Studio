@@ -52,6 +52,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { makeCrowModel } from "./crow.js";
+import { createLook } from "./look.js";
 
 // ======================= helpers =======================
 const $ = id => document.getElementById(id);
@@ -288,7 +290,7 @@ function makeTreeVariant(rnd, dry) {
 
 function grassBlade() {
   const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute([-0.03, 0, 0, 0.03, 0, 0, -0.02, 0.25, 0.03, 0.02, 0.25, 0.03, 0, 0.5, 0.1], 3));
+  g.setAttribute("position", new THREE.Float32BufferAttribute([-0.02, 0, 0, 0.02, 0, 0, -0.014, 0.17, 0.02, 0.014, 0.17, 0.02, 0, 0.34, 0.07], 3));
   const cols = [[0.45, 0.6, 0.35], [0.45, 0.6, 0.35], [0.8, 0.9, 0.6], [0.8, 0.9, 0.6], [1, 1, 0.8]].flat();
   g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
   g.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]); g.computeVertexNormals();
@@ -364,17 +366,18 @@ function buildEnvironment(kinds, seed) {
     g.add(mesh(new THREE.BoxGeometry(0.4, 5, 10), wall, 7, 2.5, 0));
   } else {
     // outdoor: grass, trees, bushes, rocks
-    const grassN = dry ? 1800 : 7000;
+    const grassN = dry ? 2500 : 12000;
     const grass = new THREE.InstancedMesh(grassBlade(), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 }), grassN);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), sc = new THREE.Vector3(), pv = new THREE.Vector3(), col = new THREE.Color();
     let gi = 0;
     for (let tries = 0; gi < grassN && tries < grassN * 3; tries++) {
       const x = (rnd() - 0.5) * 40, z = 6 - rnd() * 34;
       if (inWater(z)) continue;
-      if (Math.abs(x) < 5 && z > -3.5 && z < 3.5 && rnd() < 0.85) continue;
-      const s = 0.7 + rnd();
+      const inCast = Math.abs(x) < 4 && z > -2.5 && z < 2.5;
+      if (inCast && rnd() < 0.6) continue;
+      const s = (0.7 + rnd()) * (inCast ? 0.5 : 1);
       eu.set(0, rnd() * 6.28, (rnd() - 0.5) * 0.3); q.setFromEuler(eu);
-      sc.set(s * 1.6, s * (0.7 + rnd() * 0.9), s);
+      sc.set(s, s * (0.6 + rnd() * 0.8), s);
       m4.compose(pv.set(x, groundHeight(x, z), z), q, sc); grass.setMatrixAt(gi, m4);
       if (dry) col.setHSL(0.12 + rnd() * 0.03, 0.35, 0.4 + rnd() * 0.1); else col.setHSL(0.25 + rnd() * 0.06, 0.45 + rnd() * 0.2, 0.28 + rnd() * 0.12);
       grass.setColorAt(gi, col); gi++;
@@ -383,7 +386,7 @@ function buildEnvironment(kinds, seed) {
     g.add(grass);
 
     const variants = [makeTreeVariant(rnd, dry), makeTreeVariant(rnd, dry), makeTreeVariant(rnd, dry)];
-    const treeN = forest ? (dry ? 8 : 30) : (kinds.includes("village") ? 8 : 6);
+    const treeN = forest ? (dry ? 8 : 44) : (kinds.includes("village") ? 8 : 6);
     const placeTree = (x, z) => {
       if (inWater(z)) return;
       const t = variants[Math.floor(rnd() * 3)].clone(), s = 0.8 + rnd() * 0.7;
@@ -634,16 +637,28 @@ function makeQuadruped(c, colors, isFox) {
   return { group: g, parts, kind: "animal", height: 1.1 };
 }
 
+const SIZE_TABLE = [[/ఏనుగు|elephant/i, 2.8], [/గుర్రం|horse/i, 1.6], [/ఎద్దు|ఆవు|bull|cow/i, 1.4], [/సింహం|పులి|lion|tiger/i, 1.1], [/జింక|deer/i, 1.2], [/ఎలుగుబంటి|bear/i, 1.2], [/కుక్క|dog|తోడేలు|wolf/i, 0.7], [/నక్క|fox/i, 0.9], [/కోతి|monkey/i, 0.7], [/పిల్లి|cat/i, 0.4], [/కుందేలు|rabbit/i, 0.35], [/ఎలుక|mouse|rat/i, 0.25]];
+function realHeight(c, kind) {
+  const t = [c.name, c.species, c.description].join(" ");
+  if (kind === "human") return /బాలుడు|బాలిక|child|boy|girl/i.test(t) ? 1.2 : c.gender === "female" ? 1.6 : 1.75;
+  if (kind === "bird") return /నెమలి|peacock|హంస|swan/i.test(t) ? 1.0 : 0.5;
+  for (const [re, h] of SIZE_TABLE) if (re.test(t)) return h;
+  return 0.8;
+}
 function buildCharacter(c) {
   let built = null;
-  if (c._model) { try { built = makeFromModel(c, c._model); } catch (e) { console.warn(e); } }
+  if (c._model) { try { built = makeFromModel(c, c._model); built.k = 1; } catch (e) { console.warn(e); } }
   if (!built) {
     const kind = speciesOf(c), colors = pickColors(c, kind);
     const textAll = [c.name, c.dress, c.body, c.appearance, c.description, c.role].join(" ");
     if (kind === "human") built = makeHuman(c, colors, textAll);
-    else if (kind === "bird") built = makeCrow(c, colors);
+    else if (kind === "bird") built = makeCrowModel(colors);
     else built = makeQuadruped(c, colors, /నక్క|fox/i.test(c.name + " " + c.description));
+    const target = realHeight(c, kind);
+    built.k = target / built.height; built.height = target;
   }
+  const holder = new THREE.Group(); holder.add(built.group);
+  built.body = built.group; built.body.scale.setScalar(built.k); built.group = holder;
   built.name = c.name;
   built.blinkPhase = (hashStr(c.name) % 300) / 100;
   return built;
@@ -657,7 +672,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 viewer.insertBefore(renderer.domElement, subtitleEl);
 const scene3d = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 500);
+const camera = new THREE.PerspectiveCamera(32, 16 / 9, 0.1, 500);
 const stage = new THREE.Group(); scene3d.add(stage);
 const hemi = new THREE.HemisphereLight(0xdfeeff, 0x4a5a3a, 0.9); scene3d.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d0, 2.6);
@@ -666,6 +681,7 @@ Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, n
 scene3d.add(sun); scene3d.add(sun.target);
 const skyDome = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false }));
 scene3d.add(skyDome);
+const look = createLook(renderer, scene3d, camera);
 
 let project = null, timeline = [], totalDuration = 0, currentIdx = -1, actors = [], playing = false, tNow = 0, lastTs = 0;
 
@@ -702,17 +718,11 @@ function buildScene(idx) {
   } else {
     scene3d.environment = null; scene3d.background = null; skyDome.visible = true;
   }
-  const dry = kinds.includes("dry");
-  hemi.intensity = env.night ? 0.3 : 0.9;
-  hemi.color.set(env.night ? 0x2a3a6a : 0xdfeeff);
-  sun.intensity = env.night ? 0.7 : 2.6;
-  sun.color.set(env.night ? 0x9ab0ff : dry ? 0xffe2b0 : 0xfff0d0);
-  renderer.toneMappingExposure = env.night ? 1.3 : 1.05;
+  look.lighting({ sun, hemi, stage, night: env.night, dry: kinds.includes("dry"), indoor: kinds.includes("palace") || kinds.includes("room") });
 
   const cast = (s.characters || []).map(n => project.characters.find(c => c.name === n)).filter(Boolean);
   const n = cast.length;
-  const anyHuman = cast.some(c => speciesOf(c) === "human" && !c._model);
-  const spacing = anyHuman ? 2.4 : 1.9;
+  const spacing = Math.max(0.4, ...cast.map(c => realHeight(c, speciesOf(c)))) * 1.6 + 0.3;
   cast.forEach((c, i) => {
     const a = buildCharacter(c);
     a.baseX = (i - (n - 1) / 2) * spacing;
@@ -748,7 +758,7 @@ function animateModel(a, t, local, walking, speaking, ph, breath) {
   a.morphs.mouth.forEach(m => { m.mesh.morphTargetInfluences[m.i] = open * 0.8; });
   const blink = ((t + a.blinkPhase) % 3.6) < 0.12 ? 1 : 0;
   a.morphs.blink.forEach(m => { m.mesh.morphTargetInfluences[m.i] = blink; });
-  a.group.scale.set(1, 1 + breath + (speaking ? Math.sin(t * 9) * 0.004 : 0), 1);
+  a.body.scale.set(a.k, a.k * (1 + breath + (speaking ? Math.sin(t * 9) * 0.004 : 0)), a.k);
 }
 
 function animateProcedural(a, t, walking, speaking, ph, walkCycle, breath) {
@@ -794,16 +804,20 @@ function pose(entry, t) {
 
   const cam = (s.camera || "").toLowerCase();
   const close = /close|క్లోజ్/.test(cam), wide = /wide|వైడ్|long|aerial/.test(cam);
-  const hero = actors.reduce((m, a) => Math.max(m, a.height || 1.5), 1.0);
-  const dist = Math.max(4.5, hero * 3.6) * (close ? 0.55 : wide ? 1.6 : 1) * (1 - 0.12 * p);
-  const camH = close ? hero * 0.7 : wide ? hero * 1.5 + 0.8 : hero * 0.8 + 0.3;
-  const lookY = close ? hero * 0.7 : hero * 0.45;
-  let focusX = 0;
-  if (close && speaker) { const a = actors.find(x => x.name === speaker); if (a) focusX = a.baseX; }
+  const hero = actors.reduce((m, a) => Math.max(m, a.height || 1), 0.3);
+  const half = actors.reduce((m, a) => Math.max(m, Math.abs(a.baseX)), 0) + hero * 0.7;
+  const vf = THREE.MathUtils.degToRad(camera.fov), hf = 2 * Math.atan(Math.tan(vf / 2) * camera.aspect);
+  const fitDist = Math.max(half * 1.25 / Math.tan(hf / 2), hero / (1.1 * Math.tan(vf / 2)), 1.8);
+  const dist = fitDist * (close ? 0.5 : wide ? 1.8 : 1) * (1 - 0.1 * p);
+  const sp = speaker && actors.find(x => x.name === speaker);
+  const focusX = sp ? sp.baseX * (close ? 0.9 : 0.3) : 0;
+  const camH = hero * (close ? 0.55 : 0.5) + (wide ? hero * 0.8 : 0.1);
+  const lookY = hero * (close ? 0.6 : 0.42);
   const centerZ = walking ? -1.5 + p * 3 : 0;
-  camera.position.set(focusX + Math.sin(p * 1.2) * (wide ? 1.5 : 0.5) + Math.sin(t * 0.8) * 0.02, camH + Math.sin(t * 1.1) * 0.015, centerZ + dist);
+  camera.position.set(focusX - half * 0.12 + 0.35 * Math.sin(p * 1.1) + Math.sin(t * 0.7) * 0.01, camH + Math.sin(t * 1.1) * 0.01, centerZ + dist);
   camera.lookAt(focusX, lookY, centerZ);
   skyDome.position.copy(camera.position);
+  look.tick(t);
 
   if (line) {
     const isN = line.type === "narration";
@@ -819,11 +833,11 @@ function renderFrame(t) {
   if (idx < 0) idx = timeline.length - 1;
   if (idx !== currentIdx) buildScene(idx);
   pose(timeline[idx], tNow);
-  renderer.render(scene3d, camera);
+  look.render();
   $("seek").value = totalDuration ? Math.round((tNow / totalDuration) * 1000) : 0;
 }
 
-function setSize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function setSize(w, h) { renderer.setSize(w, h, false); look.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 function fitToViewer() {
   const ar = (project && project.aspect_ratio || "16:9").split(":").map(Number);
   const ratio = ar.length === 2 && ar[0] > 0 && ar[1] > 0 ? ar[0] / ar[1] : 16 / 9;
