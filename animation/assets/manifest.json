@@ -1,0 +1,15 @@
+{
+  "hdri": null,
+  "models": [
+    {
+      "match": "నక్క|fox",
+      "kind": "animal",
+      "file": "Fox.glb",
+      "size": 1.1,
+      "yaw": 0,
+      "idle": "Survey",
+      "walk": "Walk",
+      "credit": "Fox model: PixelMannen (CC0); rigging and animation: @tomkranis (CC-BY 4.0), via Khronos glTF Sample Models"
+    }
+  ]
+}
