@@ -1,461 +1,451 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Telugu AI Animation Studio</title>
-
 <style>
-* {
-    box-sizing: border-box;
-}
-
-body {
-    margin: 0;
-    background: #101522;
-    color: white;
-    font-family: Arial, sans-serif;
-}
-
-header {
-    padding: 16px 22px;
-    background: #1b2435;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-header h2 {
-    margin: 0;
-    font-size: 20px;
-}
-
-main {
-    max-width: 1100px;
-    margin: auto;
-    padding: 20px;
-}
-
-#viewer {
-    height: 540px;
-    width: 100%;
-    background: #202b3b;
-    border-radius: 12px;
-    overflow: hidden;
-    position: relative;
-}
-
-#viewer canvas {
-    display: block;
-}
-
-.controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 15px;
-}
-
-button {
-    border: 0;
-    border-radius: 7px;
-    padding: 12px 18px;
-    background: #496bdf;
-    color: white;
-    font-weight: bold;
-    cursor: pointer;
-}
-
-button:hover {
-    background: #6685f0;
-}
-
-#subtitle {
-    position: absolute;
-    bottom: 20px;
-    left: 5%;
-    width: 90%;
-    text-align: center;
-    font-size: 22px;
-    font-weight: bold;
-    color: white;
-    text-shadow: 2px 2px 5px black;
-    pointer-events: none;
-}
-
-#status {
-    color: #aabbd6;
-    margin-top: 15px;
-}
+* { box-sizing: border-box; }
+body { margin: 0; background: #101522; color: #fff; font-family: Arial, sans-serif; }
+header { padding: 16px 22px; background: #1b2435; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+header h2 { margin: 0; font-size: 20px; }
+main { max-width: 1100px; margin: auto; padding: 20px; }
+#viewer { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; overflow: hidden; position: relative; }
+#viewer canvas { display: block; width: 100%; height: 100%; }
+#subtitle { position: absolute; bottom: 4%; left: 5%; width: 90%; text-align: center; font-size: 22px; font-weight: bold; text-shadow: 2px 2px 5px #000, 0 0 8px #000; pointer-events: none; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; align-items: center; }
+button { border: 0; border-radius: 7px; padding: 12px 18px; background: #496bdf; color: #fff; font-weight: bold; cursor: pointer; }
+button:hover { background: #6685f0; }
+#seek { flex: 1; min-width: 200px; }
+#status { color: #aabbd6; margin-top: 15px; white-space: pre-wrap; }
 </style>
 </head>
-
 <body>
-
 <header>
-    <h2>🎬 Telugu AI Animation Studio</h2>
-    <span>3D Animation Preview</span>
+  <h2>🎬 Telugu AI Animation Studio</h2>
+  <span>3D Animation Preview (project-driven)</span>
 </header>
-
 <main>
-
-    <h3>Scene Preview</h3>
-
-    <div id="viewer">
-        <div id="subtitle">Welcome to Telugu AI Animation Studio</div>
-    </div>
-
-    <div class="controls">
-        <button onclick="loadScene(1)">Scene 1: Palace</button>
-        <button onclick="loadScene(2)">Scene 2: Forest</button>
-        <button onclick="playAnimation()">▶ Play</button>
-        <button onclick="pauseAnimation()">⏸ Pause</button>
-    </div>
-
-    <p id="status">Initializing 3D animation...</p>
-
+  <div id="viewer"><div id="subtitle"></div></div>
+  <div class="controls">
+    <span id="sceneButtons" style="display:contents"></span>
+    <button id="btnPlay">▶ Play</button>
+    <button id="btnPause">⏸ Pause</button>
+    <button id="btnRestart">⏮ Restart</button>
+    <input id="seek" type="range" min="0" max="1000" value="0">
+  </div>
+  <p id="status">Loading project...</p>
 </main>
 
 <script type="importmap">
-{
-    "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
-    }
-}
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
 </script>
 
 <script type="module">
-
 import * as THREE from "three";
 
-let scene, camera, renderer;
-let ramudu, sita;
-let clock;
-let currentScene = 1;
-let isPlaying = true;
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const viewer = $("viewer"), subtitleEl = $("subtitle"), statusEl = $("status");
 
-const subtitle = document.getElementById("subtitle");
-const status = document.getElementById("status");
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hashStr(s) { let h = 2166136261; for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+const has = (text, re) => re.test(text || "");
 
-function createMaterial(color) {
-    return new THREE.MeshStandardMaterial({
-        color: color,
-        roughness: 0.8
-    });
+// ---------- colour words (Telugu + English) ----------
+const COLOR_WORDS = [
+  [/బంగారు|gold/i, 0xe0b020], [/ఎర్ర|ఎరుపు|red|crimson/i, 0xb92d35], [/పసుపు|yellow/i, 0xe6b92d],
+  [/నీలి|నీలం|blue/i, 0x3a6fd8], [/ఆకుపచ్చ|పచ్చ|green/i, 0x2f8f43], [/తెల్ల|white/i, 0xf0ece4],
+  [/నల్ల|black/i, 0x1c1a1a], [/కాషాయ|నారింజ|orange|saffron/i, 0xe9802a], [/గోధుమ|brown/i, 0x7a5133],
+  [/గులాబీ|pink/i, 0xe58aa8], [/ఊదా|purple|violet/i, 0x7b4bb5], [/బూడిద|gray|grey|silver/i, 0x8a8f96]
+];
+function colorFrom(text) {
+  if (!text) return null;
+  let best = null, bestPos = 1e9;
+  for (const [re, col] of COLOR_WORDS) {
+    const m = text.match(re);
+    if (m && m.index < bestPos) { best = col; bestPos = m.index; }
+  }
+  return best;
+}
+const CLOTH_RE = /వస్త్ర|చీర|ధోతి|dress|cloth|dhoti|saree|sari|robe|shirt|gown|kurta|suit/i;
+const BODY_RE = /శరీర|బొచ్చు|రెక్క|చర్మ|body|skin|fur|feather|wing/i;
+const PALETTE = [0x3a6fd8, 0xb92d35, 0x2f8f43, 0xe9802a, 0x7b4bb5, 0xe6b92d, 0x2a9d9d];
+
+// ---------- species ----------
+const BIRD_RE = /కాకి|పక్షి|చిలుక|గుడ్లగూబ|హంస|నెమలి|crow|bird|parrot|owl|swan|peacock|sparrow|eagle|duck|hen|rooster/i;
+const ANIMAL_RE = /నక్క|సింహం|పులి|ఏనుగు|కుక్క|పిల్లి|కోతి|జింక|ఎలుక|ఎద్దు|ఆవు|గుర్రం|తోడేలు|కుందేలు|ఎలుగుబంటి|fox|lion|tiger|elephant|dog|cat|monkey|deer|mouse|rat|bull|cow|horse|wolf|rabbit|bear|goat|sheep/i;
+function speciesOf(c) {
+  const t = [c.species, c.name, c.description].join(" ");
+  if (BIRD_RE.test(t)) return "bird";
+  if (ANIMAL_RE.test(t)) return "animal";
+  return "human";
 }
 
-function createCharacter(name, clothesColor, skinColor, x) {
+// ---------- character builder ----------
+const mat = (color, rough = 0.8, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+function mesh(geo, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; return o; }
+function pivot(x, y, z) { const g = new THREE.Group(); g.position.set(x, y, z); return g; }
 
-    const character = new THREE.Group();
-
-    const clothes = createMaterial(clothesColor);
-    const skin = createMaterial(skinColor);
-    const dark = createMaterial(0x251a15);
-    const gold = createMaterial(0xffc928);
-
-    // Body
-    const body = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.42, 0.55, 1.35, 16),
-        clothes
-    );
-    body.position.y = 1.35;
-    character.add(body);
-
-    // Head
-    const head = new THREE.Mesh(
-        new THREE.SphereGeometry(0.38, 24, 24),
-        skin
-    );
-    head.position.y = 2.35;
-    character.add(head);
-
-    // Hair
-    const hair = new THREE.Mesh(
-        new THREE.SphereGeometry(0.39, 20, 12, 0, Math.PI * 2, 0, 0.8),
-        dark
-    );
-    hair.position.y = 2.48;
-    character.add(hair);
-
-    // Eyes
-    for (const eyeX of [-0.13, 0.13]) {
-        const eye = new THREE.Mesh(
-            new THREE.SphereGeometry(0.035, 12, 12),
-            dark
-        );
-        eye.position.set(eyeX, 2.36, 0.34);
-        character.add(eye);
-    }
-
-    // Arms
-    for (const side of [-1, 1]) {
-        const arm = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.12, 0.13, 0.95, 12),
-            skin
-        );
-        arm.position.set(side * 0.52, 1.45, 0);
-        arm.rotation.z = side * -0.2;
-        character.add(arm);
-    }
-
-    // Legs
-    for (const side of [-1, 1]) {
-        const leg = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.16, 0.18, 0.85, 12),
-            clothes
-        );
-        leg.position.set(side * 0.23, 0.42, 0);
-        character.add(leg);
-    }
-
-    // Crown for Ramudu
-    if (name === "రాముడు") {
-        const crown = new THREE.Mesh(
-            new THREE.ConeGeometry(0.27, 0.48, 5),
-            gold
-        );
-        crown.position.y = 2.85;
-        character.add(crown);
-    }
-
-    // Hair decoration for Sita
-    if (name === "సీత") {
-        const ornament = new THREE.Mesh(
-            new THREE.SphereGeometry(0.12, 16, 16),
-            gold
-        );
-        ornament.position.set(0, 2.72, 0.05);
-        character.add(ornament);
-    }
-
-    character.position.x = x;
-    character.userData.characterName = name;
-
-    return character;
+function clauses(c) {
+  return String(c.description || "").split(/[,;.،]|\bwith\b/i).map(s => s.trim()).filter(Boolean);
+}
+function pickColors(c, kind) {
+  const cl = clauses(c);
+  const clothClause = cl.find(s => CLOTH_RE.test(s) && colorFrom(s) !== null) || "";
+  const bodyClause = cl.find(s => BODY_RE.test(s) && colorFrom(s) !== null) || "";
+  let cloth = colorFrom(c.dress) ?? colorFrom(clothClause);
+  let skin = colorFrom(c.body) ?? colorFrom(bodyClause) ?? colorFrom(c.appearance && BODY_RE.test(c.appearance) ? c.appearance : "");
+  if (cloth == null) cloth = PALETTE[hashStr(c.name) % PALETTE.length];
+  if (skin == null) {
+    if (kind === "human") skin = 0xb8754e;
+    else skin = /నక్క|fox/i.test(c.name + c.description) ? 0xc8662b : /కాకి|crow/i.test(c.name + c.description) ? 0x1c1a1a : 0x8a6a4a;
+  }
+  return { cloth, skin };
 }
 
-function createEnvironment(type) {
+function makeHuman(c, colors, textAll) {
+  const g = new THREE.Group();
+  const skin = mat(colors.skin, 0.6), cloth = mat(colors.cloth, 0.7), dark = mat(0x1d1511, 0.9), gold = mat(0xe0b020, 0.3, 0.8);
+  const female = c.gender === "female";
+  const s = female ? 0.95 : 1.0;
+  const parts = { eyes: [], legs: [], arms: [] };
 
-    const groundColor = type === "forest"
-        ? 0x245b32
-        : 0xbba77a;
+  const legL = pivot(-0.18 * s, 0.9, 0), legR = pivot(0.18 * s, 0.9, 0);
+  for (const l of [legL, legR]) l.add(mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.9, 12), female ? cloth : mat(colors.cloth, 0.7), 0, -0.45, 0));
+  g.add(legL, legR); parts.legs = [legL, legR];
 
-    const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(40, 40),
-        createMaterial(groundColor)
-    );
+  g.add(mesh(new THREE.CylinderGeometry(0.34 * s, 0.4 * s, 0.95, 16), cloth, 0, 1.35, 0));
+  if (female || /చీర|saree|sari|gown|dress/i.test(textAll)) {
+    g.add(mesh(new THREE.CylinderGeometry(0.42 * s, 0.62 * s, 0.9, 20), cloth, 0, 0.62, 0));
+  }
+  const armL = pivot(-0.45 * s, 1.75, 0), armR = pivot(0.45 * s, 1.75, 0);
+  for (const a of [armL, armR]) { a.add(mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.8, 10), skin, 0, -0.4, 0)); }
+  armL.rotation.z = 0.12; armR.rotation.z = -0.12;
+  g.add(armL, armR); parts.arms = [armL, armR];
 
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.05;
-    scene.add(ground);
+  g.add(mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.15, 10), skin, 0, 1.88, 0));
+  const head = pivot(0, 2.1, 0);
+  head.add(mesh(new THREE.SphereGeometry(0.3, 28, 24), skin));
+  const hair = mesh(new THREE.SphereGeometry(0.315, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), dark, 0, 0.03, -0.01);
+  head.add(hair);
+  if (female) head.add(mesh(new THREE.CylinderGeometry(0.2, 0.12, 0.7, 12), dark, 0, -0.25, -0.18));
+  for (const ex of [-0.11, 0.11]) {
+    const eye = mesh(new THREE.SphereGeometry(0.03, 10, 10), dark, ex, 0.04, 0.27);
+    head.add(eye); parts.eyes.push(eye);
+    head.add(mesh(new THREE.BoxGeometry(0.1, 0.015, 0.02), dark, ex, 0.11, 0.28));
+  }
+  head.add(mesh(new THREE.ConeGeometry(0.04, 0.1, 8), skin, 0, -0.02, 0.3));
+  const mouth = mesh(new THREE.BoxGeometry(0.12, 0.04, 0.02), mat(0x5a1f1f, 0.9), 0, -0.14, 0.275);
+  head.add(mouth); parts.mouth = mouth;
+  for (const ex of [-0.3, 0.3]) head.add(mesh(new THREE.SphereGeometry(0.05, 8, 8), skin, ex, 0, 0));
+  if (has(textAll, /కిరీట|crown|tiara/i)) head.add(mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.2, 5), gold, 0, 0.3, 0));
+  g.add(head); parts.head = head;
+  if (has(textAll, /ఆభరణ|jewel|necklace|హారం|ornament/i)) {
+    const n = mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 24), gold, 0, 1.78, 0.05); n.rotation.x = Math.PI / 2.2; g.add(n);
+  }
+  if (has(textAll, /విల్లు|\bbow\b/i)) {
+    const bow = mesh(new THREE.TorusGeometry(0.55, 0.02, 6, 24, Math.PI), mat(0x5a3a1c), 0, 0, 0);
+    bow.rotation.z = Math.PI / 2; const h = pivot(-0.5, 1.2, 0.15); h.add(bow); g.add(h);
+  }
+  return { group: g, parts, kind: "human" };
+}
 
-    if (type === "palace") {
+function makeAnimal(c, colors, bird) {
+  const g = new THREE.Group();
+  const body = mat(colors.skin, 0.9), dark = mat(0x151010, 0.9);
+  const parts = { eyes: [], legs: [], arms: [] };
+  if (bird) {
+    const b = mesh(new THREE.SphereGeometry(0.45, 20, 16), body, 0, 0.95, 0); b.scale.set(0.9, 1.1, 1.2); g.add(b);
+    const head = pivot(0, 1.55, 0.3);
+    head.add(mesh(new THREE.SphereGeometry(0.22, 18, 14), body));
+    const beak = mesh(new THREE.ConeGeometry(0.07, 0.25, 8), mat(0xe9a020, 0.6), 0, -0.02, 0.28); beak.rotation.x = Math.PI / 2; head.add(beak);
+    parts.mouth = beak;
+    for (const ex of [-0.1, 0.1]) { const e = mesh(new THREE.SphereGeometry(0.035, 8, 8), mat(0xffffff), ex, 0.06, 0.17); e.add(mesh(new THREE.SphereGeometry(0.018, 8, 8), dark, 0, 0, 0.02)); head.add(e); parts.eyes.push(e); }
+    g.add(head); parts.head = head;
+    const tail = mesh(new THREE.ConeGeometry(0.15, 0.6, 8), body, 0, 0.8, -0.55); tail.rotation.x = -Math.PI / 2.4; g.add(tail);
+    for (const sx of [-1, 1]) { const w = pivot(sx * 0.4, 1.05, 0); w.add(mesh(new THREE.SphereGeometry(0.3, 12, 10), body, sx * 0.1, -0.05, 0)); w.children[0].scale.set(0.25, 1, 0.8); g.add(w); parts.arms.push(w); }
+    for (const sx of [-0.15, 0.15]) { const l = pivot(sx, 0.5, 0); l.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), mat(0xe9a020), 0, -0.25, 0)); g.add(l); parts.legs.push(l); }
+  } else {
+    const b = mesh(new THREE.SphereGeometry(0.5, 20, 16), body, 0, 0.75, 0); b.scale.set(0.8, 0.75, 1.5); g.add(b);
+    const head = pivot(0, 1.05, 0.7);
+    head.add(mesh(new THREE.SphereGeometry(0.27, 18, 14), body));
+    head.add(mesh(new THREE.ConeGeometry(0.14, 0.32, 8), body, 0, -0.04, 0.3)).rotation;
+    head.children[1].rotation.x = Math.PI / 2;
+    for (const ex of [-0.14, 0.14]) { head.add(mesh(new THREE.ConeGeometry(0.09, 0.25, 6), body, ex, 0.28, -0.02)); const e = mesh(new THREE.SphereGeometry(0.03, 8, 8), dark, ex * 0.8, 0.07, 0.22); head.add(e); parts.eyes.push(e); }
+    const mouth = mesh(new THREE.BoxGeometry(0.12, 0.03, 0.1), mat(0x5a1f1f), 0, -0.12, 0.34); head.add(mouth); parts.mouth = mouth;
+    g.add(head); parts.head = head;
+    const tail = mesh(new THREE.ConeGeometry(0.12, 0.8, 8), mat(colors.cloth === PALETTE[0] ? colors.skin : colors.skin, 0.9), 0, 0.85, -0.95); tail.rotation.x = -Math.PI / 2.6; g.add(tail);
+    for (const [x, z] of [[-0.25, 0.5], [0.25, 0.5], [-0.25, -0.5], [0.25, -0.5]]) { const l = pivot(x, 0.55, z); l.add(mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.55, 8), body, 0, -0.27, 0)); g.add(l); parts.legs.push(l); }
+  }
+  return { group: g, parts, kind: bird ? "bird" : "animal" };
+}
 
-        scene.background = new THREE.Color(0x8eafda);
+function buildCharacter(c) {
+  const kind = speciesOf(c);
+  const colors = pickColors(c, kind);
+  const textAll = [c.name, c.dress, c.body, c.appearance, c.description, c.role].join(" ");
+  const built = kind === "human" ? makeHuman(c, colors, textAll) : makeAnimal(c, colors, kind === "bird");
+  built.name = c.name;
+  built.blinkPhase = (hashStr(c.name) % 300) / 100;
+  return built;
+}
 
-        // Palace pillars
-        for (let x = -5; x <= 5; x += 2.5) {
+// ---------- environment ----------
+function envKind(scene) {
+  const t = [scene.background, scene.environment, scene.description, scene.title].join(" ");
+  const k = [];
+  if (has(t, /రాత్రి|night/i)) k.push("night");
+  if (has(t, /ఎండిపోయిన|dry|desert|ఎడారి|barren/i)) k.push("dry");
+  if (has(t, /రాజభవనం|ప్యాలెస్|కోట|palace|castle|fort|temple|ఆలయం|దేవాలయం|court/i)) k.push("palace");
+  else if (has(t, /ఇల్లు|గది|room|house|kitchen|school|పాఠశాల|hall|office/i)) k.push("room");
+  if (has(t, /అడవి|వనం|forest|jungle|woods|చెట్టు|tree|garden|తోట/i)) k.push("forest");
+  if (has(t, /నది|సరస్సు|చెరువు|river|lake|pond|water|సముద్రం|sea|beach/i)) k.push("water");
+  if (has(t, /కొండ|పర్వత|mountain|hill/i)) k.push("mountain");
+  if (has(t, /గ్రామం|village|పొలం|field|farm/i)) k.push("village");
+  return k;
+}
 
-            const pillar = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.25, 0.3, 4, 16),
-                createMaterial(0xe8d2a0)
-            );
+function buildEnvironment(kinds, seed) {
+  const g = new THREE.Group(), rnd = seeded(seed);
+  const night = kinds.includes("night"), dry = kinds.includes("dry");
+  let sky = night ? 0x0b1330 : dry ? 0xd9c28f : 0x87b9df;
+  let ground = dry ? 0xb5995f : kinds.includes("forest") || kinds.includes("village") ? 0x2f6a3a : kinds.includes("palace") || kinds.includes("room") ? 0xc9b48a : 0x4f8a4a;
+  if (night) ground = 0x1a2a1f;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), mat(ground, 0.95));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; g.add(floor);
 
-            pillar.position.set(x, 2, -3);
-            scene.add(pillar);
-        }
-
-        const wall = new THREE.Mesh(
-            new THREE.BoxGeometry(13, 4, 0.5),
-            createMaterial(0xd9bd83)
-        );
-
-        wall.position.set(0, 2, -4);
-        scene.add(wall);
-
-    } else {
-
-        scene.background = new THREE.Color(0x87b9df);
-
-        // Procedural forest trees
-        for (let i = 0; i < 20; i++) {
-
-            const x = (Math.random() - 0.5) * 18;
-            const z = -2 - Math.random() * 10;
-
-            const trunk = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.18, 0.25, 2, 10),
-                createMaterial(0x604126)
-            );
-
-            trunk.position.set(x, 1, z);
-            scene.add(trunk);
-
-            const leaves = new THREE.Mesh(
-                new THREE.ConeGeometry(1.2, 2.5, 10),
-                createMaterial(0x17632c)
-            );
-
-            leaves.position.set(x, 2.9, z);
-            scene.add(leaves);
-        }
+  if (kinds.includes("water")) {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(40, 5), mat(night ? 0x14284a : 0x3b8fc4, 0.15, 0.2));
+    w.rotation.x = -Math.PI / 2; w.position.set(0, 0.02, -5); g.add(w);
+  }
+  if (kinds.includes("mountain")) {
+    for (let i = 0; i < 6; i++) {
+      const h = 6 + rnd() * 6;
+      const m = new THREE.Mesh(new THREE.ConeGeometry(4 + rnd() * 3, h, 7), mat(night ? 0x1e2638 : 0x6f7f8f, 1));
+      m.position.set(-24 + i * 9 + rnd() * 3, h / 2 - 0.2, -30 - rnd() * 6); g.add(m);
     }
-}
-
-function clearScene() {
-
-    while (scene.children.length > 0) {
-
-        const object = scene.children[0];
-
-        scene.remove(object);
-
-        object.traverse(child => {
-            if (child.geometry) child.geometry.dispose();
-
-            if (child.material) {
-                if (Array.isArray(child.material)) {
-                    child.material.forEach(m => m.dispose());
-                } else {
-                    child.material.dispose();
-                }
-            }
-        });
+  }
+  if (kinds.includes("palace")) {
+    for (let x = -7.5; x <= 7.5; x += 2.5) {
+      const p = mesh(new THREE.CylinderGeometry(0.3, 0.34, 5, 16), mat(0xe8d2a0, 0.5), x, 2.5, -4); p.receiveShadow = true; g.add(p);
+      g.add(mesh(new THREE.BoxGeometry(0.9, 0.3, 0.9), mat(0xd4a838, 0.3, 0.7), x, 5.1, -4));
     }
-}
-
-function init() {
-
-    scene = new THREE.Scene();
-
-    camera = new THREE.PerspectiveCamera(
-        45,
-        document.getElementById("viewer").clientWidth / 540,
-        0.1,
-        100
-    );
-
-    camera.position.set(0, 3.3, 10);
-    camera.lookAt(0, 1.4, 0);
-
-    renderer = new THREE.WebGLRenderer({
-        antialias: true
-    });
-
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(
-        document.getElementById("viewer").clientWidth,
-        540
-    );
-
-    document.getElementById("viewer").appendChild(renderer.domElement);
-
-    const light = new THREE.DirectionalLight(0xffffff, 2);
-    light.position.set(4, 8, 5);
-    scene.add(light);
-
-    scene.add(new THREE.AmbientLight(0xffffff, 1.2));
-
-    clock = new THREE.Clock();
-
-    loadScene(1);
-    animate();
-
-}
-
-function loadScene(number) {
-
-    currentScene = number;
-
-    clearScene();
-
-    scene.add(new THREE.AmbientLight(0xffffff, 1.2));
-
-    const light = new THREE.DirectionalLight(0xffffff, 2);
-    light.position.set(4, 8, 5);
-    scene.add(light);
-
-    if (number === 1) {
-
-        createEnvironment("palace");
-
-        ramudu = createCharacter("రాముడు", 0xe6b92d, 0xb8754e, -1.2);
-        sita = createCharacter("సీత", 0xb92d45, 0xb8754e, 1.2);
-
-        scene.add(ramudu);
-        scene.add(sita);
-
-        subtitle.textContent = "రాముడు: నువ్వు ఎవరు?";
-        status.textContent = "Scene 1: Royal Palace | రాముడు and సీత";
-
-    } else {
-
-        createEnvironment("forest");
-
-        ramudu = createCharacter("రాముడు", 0xe6b92d, 0xb8754e, 0);
-
-        scene.add(ramudu);
-
-        sita = null;
-
-        subtitle.textContent = "రాముడు: మనం రాజ్యాన్ని కాపాడుకోవాలి.";
-        status.textContent = "Scene 2: Dense Green Forest | రాముడు";
-
+    g.add(mesh(new THREE.BoxGeometry(18, 5, 0.5), mat(0xd9bd83, 0.7), 0, 2.5, -6));
+    sky = night ? sky : 0x9cbbe0;
+  } else if (kinds.includes("room")) {
+    g.add(mesh(new THREE.BoxGeometry(14, 5, 0.4), mat(0xd8c7a6, 0.9), 0, 2.5, -5));
+    g.add(mesh(new THREE.BoxGeometry(0.4, 5, 10), mat(0xcdbb98, 0.9), -7, 2.5, 0));
+    g.add(mesh(new THREE.BoxGeometry(0.4, 5, 10), mat(0xcdbb98, 0.9), 7, 2.5, 0));
+  }
+  if (kinds.includes("forest")) {
+    const count = dry ? 6 : 34;
+    for (let i = 0; i < count; i++) {
+      const x = (rnd() - 0.5) * 34, z = -3 - rnd() * 20;
+      if (kinds.includes("water") && z < -2.4 && z > -7.6) continue;
+      const h = 1.8 + rnd() * 1.6;
+      const t = new THREE.Group();
+      t.add(mesh(new THREE.CylinderGeometry(0.16, 0.26, h, 8), mat(0x5b3d24, 1), 0, h / 2, 0));
+      if (!dry) {
+        const leaf = mat(night ? 0x0f3a1e : [0x1f6b30, 0x2a7d3a, 0x185a2a][i % 3], 0.9);
+        for (let k = 0; k < 3; k++) t.add(mesh(new THREE.ConeGeometry(1.3 - k * 0.3, 1.6, 9), leaf, 0, h + 0.4 + k * 0.9, 0));
+      } else {
+        t.add(mesh(new THREE.CylinderGeometry(0.05, 0.08, 1.2, 6), mat(0x5b3d24), 0.4, h + 0.3, 0)).rotation.z = -0.8;
+      }
+      t.position.set(x, 0, z); g.add(t);
     }
-}
-
-function playAnimation() {
-    isPlaying = true;
-    status.textContent += " | Animation playing";
-}
-
-function pauseAnimation() {
-    isPlaying = false;
-    status.textContent += " | Paused";
-}
-
-function animate() {
-
-    requestAnimationFrame(animate);
-
-    const delta = clock.getDelta();
-    const elapsed = clock.elapsedTime;
-
-    if (isPlaying && ramudu) {
-
-        ramudu.position.y = Math.sin(elapsed * 2) * 0.04;
-
-        ramudu.rotation.y = Math.sin(elapsed) * 0.08;
-
-        if (sita) {
-            sita.position.y = Math.sin(elapsed * 2 + 1) * 0.04;
-            sita.rotation.y = Math.sin(elapsed + 1) * 0.08;
-        }
+    if (!dry) for (let i = 0; i < 40; i++) {
+      const f = mesh(new THREE.SphereGeometry(0.09, 6, 6), mat([0xf2d03b, 0xe8607a, 0xffffff][i % 3], 0.6), (rnd() - 0.5) * 16, 0.1, 1 - rnd() * 8);
+      g.add(f);
     }
-
-    renderer.render(scene, camera);
+  } else if (!kinds.includes("palace") && !kinds.includes("room")) {
+    for (let i = 0; i < 6; i++) {
+      const t = new THREE.Group(); t.add(mesh(new THREE.CylinderGeometry(0.2, 0.3, 2.4, 8), mat(0x5b3d24, 1), 0, 1.2, 0));
+      t.add(mesh(new THREE.SphereGeometry(1.3, 14, 10), mat(dry ? 0x7a7a3a : 0x2d7a3a, 0.9), 0, 3, 0));
+      t.position.set((rnd() - 0.5) * 30, 0, -6 - rnd() * 14); g.add(t);
+    }
+  }
+  return { group: g, sky, night };
 }
 
-window.loadScene = loadScene;
-window.playAnimation = playAnimation;
-window.pauseAnimation = pauseAnimation;
+// ---------- engine ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+viewer.insertBefore(renderer.domElement, subtitleEl);
+const scene3d = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 200);
+const stage = new THREE.Group(); scene3d.add(stage);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x445544, 1.1); scene3d.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff0d0, 2.2);
+sun.position.set(6, 10, 7); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 });
+scene3d.add(sun);
 
-window.addEventListener("resize", () => {
+let project = null, timeline = [], totalDuration = 0, currentIdx = -1, actors = [], playing = false, tNow = 0, lastTs = 0;
 
-    const width = document.getElementById("viewer").clientWidth;
+function disposeStage() {
+  stage.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
+  stage.clear(); actors = [];
+}
 
-    camera.aspect = width / 540;
-    camera.updateProjectionMatrix();
+function buildTimeline(p) {
+  let t = 0; const out = [];
+  for (const s of p.scenes) {
+    const start = t, lead = 0.6, tail = 0.8; let cursor = start + lead; const lines = [];
+    for (const d of s.dialogues || []) {
+      const dur = Math.max(1.8, 0.075 * d.text.length);
+      lines.push({ ...d, start: cursor, end: cursor + dur }); cursor += dur + 0.35;
+    }
+    const end = (lines.length ? cursor : start + lead + 3.4) + tail;
+    out.push({ scene: s, start, end, lines }); t = end;
+  }
+  return { out, total: t };
+}
 
-    renderer.setSize(width, 540);
-});
+function buildScene(idx) {
+  disposeStage(); currentIdx = idx;
+  const entry = timeline[idx], s = entry.scene;
+  const env = buildEnvironment(envKind(s), 1000 + s.number);
+  stage.add(env.group);
+  scene3d.background = new THREE.Color(env.sky);
+  scene3d.fog = new THREE.Fog(env.sky, 25, 70);
+  hemi.intensity = env.night ? 0.35 : 1.1; sun.intensity = env.night ? 0.6 : 2.2;
+  sun.color.set(env.night ? 0x9ab0ff : 0xfff0d0);
+  const cast = (s.characters || []).map(n => project.characters.find(c => c.name === n)).filter(Boolean);
+  const n = cast.length;
+  cast.forEach((c, i) => {
+    const a = buildCharacter(c);
+    a.baseX = (i - (n - 1) / 2) * 2.4;
+    a.group.position.set(a.baseX, 0, 0);
+    a.group.rotation.y = n > 1 ? (a.baseX < 0 ? 0.3 : -0.3) : 0;
+    a.baseRotY = a.group.rotation.y;
+    stage.add(a.group); actors.push(a);
+  });
+  statusEl.textContent = `Scene ${s.number}: ${s.background || "(no background)"}\nEnvironment: ${envKind(s).join(", ") || "field"} | Cast: ${cast.map(c => c.name).join(", ") || "none"}\nTotal ${totalDuration.toFixed(1)}s`;
+}
 
-init();
+function pose(entry, t) {
+  const s = entry.scene, local = t - entry.start, span = entry.end - entry.start, p = Math.min(1, Math.max(0, local / span));
+  const walking = has([s.action, s.description].join(" "), /walk|run|నడ|పరుగ|ప్రయాణ|journey/i);
+  const line = entry.lines.find(l => t >= l.start && t < l.end);
+  const speaker = line && line.type !== "narration" ? line.speaker : null;
 
+  for (const a of actors) {
+    const g = a.group, isSpeaking = a.name === speaker, ph = a.baseX * 1.3;
+    const walkCycle = Math.sin(t * 5 + ph);
+    g.position.x = a.baseX; g.position.y = 0;
+    g.position.z = walking ? -1.5 + p * 3 : 0;
+    g.rotation.y = a.baseRotY + Math.sin(t * 0.6 + ph) * 0.03;
+    g.position.y = walking ? Math.abs(walkCycle) * 0.05 : Math.sin(t * 1.6 + ph) * 0.01;
+    const legs = a.parts.legs;
+    legs.forEach((l, i) => { l.rotation.x = walking ? walkCycle * 0.55 * (i % 2 ? -1 : 1) : 0; });
+    if (a.kind === "human") {
+      const [aL, aR] = a.parts.arms;
+      aL.rotation.x = walking ? -walkCycle * 0.4 : 0;
+      aR.rotation.x = walking ? walkCycle * 0.4 : (isSpeaking ? -0.5 + Math.sin(t * 3) * 0.25 : 0);
+      aR.rotation.z = isSpeaking ? -0.45 : -0.12;
+    }
+    if (a.parts.head) {
+      const tx = isSpeaking ? 0 : Math.sin(t * 0.8 + ph) * 0.08;
+      a.parts.head.rotation.y = tx; a.parts.head.rotation.x = isSpeaking ? Math.sin(t * 3) * 0.04 : 0;
+    }
+    if (a.parts.mouth) {
+      const open = isSpeaking ? 0.25 + 0.75 * Math.abs(Math.sin(t * 13 + ph)) : 0.15;
+      a.parts.mouth.scale.y = a.kind === "bird" ? 0.7 + open * 0.8 : 0.3 + open * 3;
+    }
+    const blinking = ((t + a.blinkPhase) % 3.6) < 0.12;
+    a.parts.eyes.forEach(e => { e.scale.y = blinking ? 0.1 : 1; });
+  }
+
+  // camera
+  const cam = (s.camera || "").toLowerCase();
+  const close = /close|క్లోజ్/.test(cam), wide = /wide|వైడ్|long|aerial/.test(cam);
+  const dist = (close ? 4.6 : wide ? 13 : 8.5) * (1 - 0.12 * p);
+  const camH = close ? 1.7 : wide ? 3.6 : 2.3;
+  let focusX = 0;
+  if (close && speaker) { const a = actors.find(x => x.name === speaker); if (a) focusX = a.baseX; }
+  const centerZ = walking ? -1.5 + p * 3 : 0;
+  camera.position.set(focusX + Math.sin(p * 1.2) * (wide ? 1.5 : 0.6), camH, centerZ + dist);
+  camera.lookAt(focusX, close ? 1.8 : 1.2, centerZ);
+
+  // subtitle
+  if (line) {
+    const isN = line.type === "narration";
+    subtitleEl.style.fontStyle = isN ? "italic" : "normal";
+    subtitleEl.textContent = isN ? line.text : `${line.speaker}: ${line.text}`;
+  } else subtitleEl.textContent = "";
+}
+
+function renderFrame(t) {
+  if (!project || !timeline.length) return;
+  tNow = Math.min(Math.max(0, t), Math.max(0, totalDuration - 0.001));
+  let idx = timeline.findIndex(e => tNow >= e.start && tNow < e.end);
+  if (idx < 0) idx = timeline.length - 1;
+  if (idx !== currentIdx) buildScene(idx);
+  pose(timeline[idx], tNow);
+  renderer.render(scene3d, camera);
+  $("seek").value = totalDuration ? Math.round((tNow / totalDuration) * 1000) : 0;
+}
+
+function setSize(w, h) {
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+function fitToViewer() {
+  const ar = (project && project.aspect_ratio || "16:9").split(":").map(Number);
+  const ratio = ar.length === 2 && ar[0] > 0 && ar[1] > 0 ? ar[0] / ar[1] : 16 / 9;
+  viewer.style.aspectRatio = String(ratio);
+  const w = viewer.clientWidth * Math.min(window.devicePixelRatio || 1, 2);
+  setSize(Math.round(w), Math.round(w / ratio));
+}
+
+function load(p) {
+  if (!p || !Array.isArray(p.characters) || !Array.isArray(p.scenes) || !p.scenes.length) throw new Error("Invalid project JSON: needs characters[] and scenes[].");
+  project = p; const tl = buildTimeline(p); timeline = tl.out; totalDuration = tl.total; currentIdx = -1;
+  const sb = $("sceneButtons"); sb.innerHTML = "";
+  timeline.forEach(e => { const b = document.createElement("button"); b.textContent = "Scene " + e.scene.number; b.onclick = () => { renderFrame(e.start + 0.7); }; sb.appendChild(b); });
+  fitToViewer(); renderFrame(0);
+}
+
+function loop(ts) {
+  requestAnimationFrame(loop);
+  if (playing) {
+    const dt = lastTs ? (ts - lastTs) / 1000 : 0;
+    const next = tNow + dt;
+    if (next >= totalDuration) { playing = false; renderFrame(totalDuration - 0.002); } else renderFrame(next);
+  }
+  lastTs = ts;
+}
+
+$("btnPlay").onclick = () => { if (tNow >= totalDuration - 0.01) tNow = 0; playing = true; };
+$("btnPause").onclick = () => { playing = false; };
+$("btnRestart").onclick = () => { tNow = 0; playing = true; };
+$("seek").oninput = e => { playing = false; renderFrame((e.target.value / 1000) * totalDuration); };
+window.addEventListener("resize", () => { if (project) { fitToViewer(); renderFrame(tNow); } });
+
+window.studio = {
+  load, renderFrame, setSize,
+  get duration() { return totalDuration; },
+  get timeline() { return timeline.map(e => ({ scene: e.scene.number, start: e.start, end: e.end, lines: e.lines.map(l => ({ speaker: l.speaker, type: l.type, text: l.text, start: l.start, end: l.end })) })); },
+  ready: null
+};
+
+const params = new URLSearchParams(location.search);
+const src = params.get("project") || "sample.json";
+window.studio.ready = fetch(src)
+  .then(r => { if (!r.ok) throw new Error(`Could not load ${src} (HTTP ${r.status})`); return r.json(); })
+  .then(p => { load(p); playing = true; return true; })
+  .catch(err => { statusEl.textContent = "❌ " + err.message; console.error(err); return false; });
+requestAnimationFrame(loop);
 </script>
-
 </body>
 </html>
