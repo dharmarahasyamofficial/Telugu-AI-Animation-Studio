@@ -50,8 +50,8 @@ function featherTex(hex) {
 
 export function makeCrowModel(colors) {
   const g = new THREE.Group(), parts = { eyes: [], legs: [], arms: [] };
-  const lifted = new THREE.Color(colors.skin).lerp(new THREE.Color(0x3a4256), 0.6).getHex();
-  const m = new THREE.MeshPhysicalMaterial({ map: featherTex(lifted), emissive: 0x0b1020, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.4, sheen: 1, sheenColor: new THREE.Color(0x7a9ad0), side: THREE.DoubleSide });
+  const lifted = new THREE.Color(colors.skin).lerp(new THREE.Color(0x2a2a30), 0.35).getHex();
+  const m = new THREE.MeshPhysicalMaterial({map: featherTex(lifted), emissive: 0x050608, roughness: 0.45, clearcoat: 0.4, clearcoatRoughness: 0.35, sheen: 0.5, sheenColor: new THREE.Color(0x45506a), side: THREE.DoubleSide });
   const beakM = new THREE.MeshStandardMaterial({ color: 0x17171b, roughness: 0.3, side: THREE.DoubleSide });
   const legM = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.8 });
   const eyeM = new THREE.MeshPhysicalMaterial({ color: 0x050505, roughness: 0.05, clearcoat: 1 });
