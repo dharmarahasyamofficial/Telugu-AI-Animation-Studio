@@ -15,7 +15,7 @@ const GRADE = {
     c+=vec3(-.008,.006,.016)*(1.-smoothstep(0.,.5,l));
     c+=vec3(.03,.016,-.012)*smoothstep(.3,1.2,l);
     c=(c-.18)*1.08+.18;
-    c*=1.-.5*smoothstep(.3,.82,distance(vUv,vec2(.5)));
+    c*=1.-.3*smoothstep(.35,.85,distance(vUv,vec2(.5)));
     gl_FragColor=vec4(max(c,0.),1.);
   }`
 };
@@ -45,7 +45,7 @@ export function createLook(renderer, scene, camera) {
     composer.addPass(new OutputPass());
   } catch (e) { console.warn("Post-processing unavailable, using plain rendering:", e); composer = null; }
 
-  const fill = new THREE.DirectionalLight(0xbcd4ff, 0.45); fill.position.set(4, 3, 10); scene.add(fill);
+  const fill = new THREE.DirectionalLight(0xfff1dc, 1.6); fill.position.set(4, 3, 10); scene.add(fill);
 
   return {
     lighting({ sun, hemi, stage, night, dry, indoor }) {
@@ -56,9 +56,9 @@ export function createLook(renderer, scene, camera) {
       sun.color.set(night ? 0x9ab0ff : dry ? 0xffd2a0 : 0xffdfa8);
       sun.intensity = night ? 0.8 : 3.4;
       hemi.color.set(night ? 0x2a3a6a : 0xcfe2ff); hemi.groundColor.set(night ? 0x101a10 : 0x4a5a2c);
-      hemi.intensity = night ? 0.3 : 0.75;
-      fill.intensity = night ? 0.12 : 0.45;
-      renderer.toneMappingExposure = night ? 1.25 : 1.0;
+      hemi.intensity = night ? 0.3 : 1.2;
+      fill.intensity = night ? 0.2 : 1.6;
+      renderer.toneMappingExposure = night ? 1.3 : 1.2;
       scene.fog = new THREE.Fog(night ? 0x0a1228 : dry ? 0xe3d3a6 : 0xcfdcc0, 12, 80);
 
       shafts = []; dust = null;
