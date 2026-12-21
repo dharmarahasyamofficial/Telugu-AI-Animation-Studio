@@ -373,6 +373,7 @@ function buildEnvironment(kinds, seed) {
     for (let tries = 0; gi < grassN && tries < grassN * 3; tries++) {
       const x = (rnd() - 0.5) * 40, z = 6 - rnd() * 34;
       if (inWater(z)) continue;
+            if (z > 0.6 && Math.abs(x) < 6) continue;
       const inCast = Math.abs(x) < 4 && z > -2.5 && z < 2.5;
       if (inCast && rnd() < 0.6) continue;
       const s = (0.7 + rnd()) * (inCast ? 0.5 : 1);
