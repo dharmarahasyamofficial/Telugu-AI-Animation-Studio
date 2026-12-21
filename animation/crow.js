@@ -50,8 +50,22 @@ function featherTex(hex) {
 
 export function makeCrowModel(colors) {
   const g = new THREE.Group(), parts = { eyes: [], legs: [], arms: [] };
-  const lifted = new THREE.Color(colors.skin).lerp(new THREE.Color(0x2a2a30), 0.35).getHex();
-  const m = new THREE.MeshStandardMaterial({ map: featherTex(0x15151a), color: 0xffffff, roughness: 0.55, metalness: 0.1, side: THREE.DoubleSide });
+
+  const m = new THREE.MeshStandardMaterial({
+    map: featherTex(0x15151a),
+    color: 0xffffff,
+    roughness: 0.55,
+    metalness: 0.1,
+    side: THREE.DoubleSide
+  });
+
+  const beakM = new THREE.MeshStandardMaterial({
+    color: 0x252529,
+    roughness: 0.55,
+    metalness: 0.1,
+    side: THREE.DoubleSide
+  });
+
   const legM = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.8 });
   const eyeM = new THREE.MeshPhysicalMaterial({ color: 0x050505, roughness: 0.05, clearcoat: 1 });
   const add = (o, parent = g) => { o.castShadow = true; parent.add(o); return o; };
@@ -64,9 +78,12 @@ export function makeCrowModel(colors) {
 
   const head = new THREE.Group(); head.position.set(0, 0.405, 0.185); g.add(head); parts.head = head;
   const skull = add(new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), m), head); skull.scale.set(0.048, 0.046, 0.066); skull.position.set(0, 0.02, 0.03);
+
   add(new THREE.Mesh(loft(V([[0.015, 0.085], [0.012, 0.12], [0.004, 0.155], [-0.008, 0.185]]), t => 0.021 * Math.pow(1 - t, 0.9) + 0.002, t => 0.024 * Math.pow(1 - t, 0.9) + 0.003, 14), beakM), head);
+
   const jaw = new THREE.Group(); jaw.position.set(0, 0, 0.085); head.add(jaw); parts.jaw = jaw;
   add(new THREE.Mesh(loft(V([[-0.006, 0], [-0.01, 0.035], [-0.016, 0.07], [-0.02, 0.095]]), t => 0.015 * (1 - t) + 0.002, t => 0.013 * (1 - t) + 0.002, 12), beakM), jaw);
+
   for (const sx of [-1, 1]) {
     const eye = add(new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 10), eyeM), head); eye.position.set(sx * 0.036, 0.035, 0.045); parts.eyes.push(eye);
   }
