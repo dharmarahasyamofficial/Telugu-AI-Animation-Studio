@@ -1,0 +1,41 @@
+name: TTS test
+
+on:
+  workflow_dispatch:
+    inputs:
+      chat_id:
+        description: "Telegram chat ID"
+        default: "5088420858"
+
+jobs:
+  tts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Edge-TTS and FFmpeg
+        run: |
+          pip install edge-tts
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: List Telugu voices
+        run: edge-tts --list-voices | grep -i "te-IN" || echo "NO TELUGU VOICES FOUND"
+      - name: Generate audio
+        run: |
+          printf '%s' 'నేను ఇక్కడ కూర్చున్నాను.' > female.txt
+          printf '%s' 'నువ్వు చాలా అందంగా ఉన్నావు.' > male.txt
+          edge-tts --voice te-IN-ShrutiNeural -f female.txt --write-media female.mp3
+          edge-tts --voice te-IN-MohanNeural -f male.txt --write-media male.mp3
+          for f in female.mp3 male.mp3; do
+            echo "$f: $(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 $f) seconds, $(stat -c%s $f) bytes"
+          done
+      - name: Send to Telegram
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ inputs.chat_id }}
+        run: |
+          curl -s -f "https://api.telegram.org/bot${BOT_TOKEN}/sendAudio" \
+            -F chat_id="$CHAT_ID" -F title="Female voice (Shruti)" -F audio=@female.mp3
+          curl -s -f "https://api.telegram.org/bot${BOT_TOKEN}/sendAudio" \
+            -F chat_id="$CHAT_ID" -F title="Male voice (Mohan)" -F audio=@male.mp3
