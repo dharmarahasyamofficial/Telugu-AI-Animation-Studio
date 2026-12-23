@@ -13,21 +13,31 @@ on:
 jobs:
   parler:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
       - uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
           key: hf-indic-parler-v1
+
       - name: Install dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install git+https://github.com/huggingface/parler-tts.git soundfile sentencepiece
+          pip install --force-reinstall --no-deps torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Check install
+        run: |
+          python -c "import torch, torchaudio; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__, 'cuda', torch.cuda.is_available()); from parler_tts import ParlerTTSForConditionalGeneration; print('parler_tts import OK')"
+
       - name: Generate samples and send to Telegram
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -35,6 +45,7 @@ jobs:
           CHAT_ID: ${{ inputs.chat_id }}
           MODE: ${{ inputs.mode }}
         run: python tts/compare_parler.py
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
