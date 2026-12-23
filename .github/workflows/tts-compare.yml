@@ -30,13 +30,13 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
-          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install git+https://github.com/huggingface/parler-tts.git soundfile sentencepiece
-          pip install --force-reinstall --no-deps torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          printf 'torch==2.4.1\ntorchaudio==2.4.1\n' > constraints.txt
+          pip install -c constraints.txt torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -c constraints.txt "numpy<2" git+https://github.com/huggingface/parler-tts.git soundfile sentencepiece
 
       - name: Check install
         run: |
-          python -c "import torch, torchaudio; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__, 'cuda', torch.cuda.is_available()); from parler_tts import ParlerTTSForConditionalGeneration; print('parler_tts import OK')"
+          python -c "import torch, torchaudio; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__, 'cuda', torch.cuda.is_available()); import torch.jit; print('jit.script', hasattr(torch.jit, 'script')); from parler_tts import ParlerTTSForConditionalGeneration; print('parler_tts import OK')"
 
       - name: Generate samples and send to Telegram
         env:
