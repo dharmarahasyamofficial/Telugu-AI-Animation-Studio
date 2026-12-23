@@ -1,0 +1,37 @@
+{
+  "story": "Voice test",
+  "language": "Telugu",
+  "subtitles": "English",
+  "aspect_ratio": "16:9",
+  "characters": [
+    { "character_id": "CHAR-001", "name": "రాజు", "gender": "male", "role": "King", "voice": "", "age": "", "description": "రాజు", "is_narrator": false },
+    { "character_id": "CHAR-002", "name": "రాణి", "gender": "female", "role": "Queen", "voice": "", "age": "", "description": "రాణి", "is_narrator": false },
+    { "character_id": "CHAR-003", "name": "మంత్రి", "gender": "male", "role": "Minister", "voice": "", "age": "", "description": "మంత్రి", "is_narrator": false },
+    { "character_id": "CHAR-004", "name": "కథకుడు", "gender": "male", "role": "Narrator", "voice": "Mature male narrator", "age": "", "description": "కథకుడు", "is_narrator": true }
+  ],
+  "scenes": [
+    {
+      "number": 1,
+      "background": "రాజభవనం తోట",
+      "notes": { "mood": "happy" },
+      "characters": ["రాజు", "మంత్రి"],
+      "dialogues": [
+        { "speaker": "కథకుడు", "text": "ఒక రోజు రాజు తన మంత్రితో కలిసి తోటలో నడుస్తున్నాడు.", "type": "narration" },
+        { "speaker": "రాజు", "text": "ఈ రోజు వాతావరణం ఎంత బాగుంది!", "type": "dialogue" },
+        { "speaker": "మంత్రి", "text": "అవును మహారాజా, పూలు కూడా చాలా అందంగా ఉన్నాయి.", "type": "dialogue" }
+      ]
+    },
+    {
+      "number": 2,
+      "background": "కోట ద్వారం",
+      "notes": {},
+      "characters": ["రాజు", "రాణి", "మంత్రి"],
+      "dialogues": [
+        { "speaker": "కథకుడు", "text": "అప్పుడే ఒక దూత పరుగున వచ్చాడు.", "type": "narration" },
+        { "speaker": "రాణి", "text": "[Fear] మహారాజా, శత్రువులు కోట దగ్గరకు వచ్చేశారు!", "type": "dialogue" },
+        { "speaker": "రాజు", "text": "[Anger] వారిని ఇక్కడికి రానివ్వను!", "type": "dialogue" },
+        { "speaker": "మంత్రి", "text": "మహారాజా, మనం ముందు సైన్యాన్ని సిద్ధం చేయాలి, తరువాత కోట ద్వారాలను మూసివేయాలి, ఆ తరువాత శత్రువుల బలాన్ని తెలుసుకోవడానికి గూఢచారులను పంపాలి.", "type": "dialogue" }
+      ]
+    }
+  ]
+}
