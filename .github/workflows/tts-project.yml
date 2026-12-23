@@ -1,0 +1,68 @@
+name: TTS project voices
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_file:
+        description: "Project JSON inside animation/ (used when project_id is empty)"
+        default: "voice_test.json"
+      project_id:
+        description: "Project ID from D1 (optional, overrides project_file)"
+        default: ""
+      chat_id:
+        description: "Telegram chat ID"
+        default: "5088420858"
+      send_lines:
+        description: "yes = send each line as its own audio, no = only the combined track"
+        default: "yes"
+
+jobs:
+  voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-indic-parler-v1
+      - uses: actions/cache@v4
+        with:
+          path: voice_cache
+          key: voice-cache-${{ github.run_id }}
+          restore-keys: voice-cache-
+      - name: Get project
+        env:
+          RENDER_KEY: ${{ secrets.RENDER_KEY }}
+        run: |
+          if [ -n "${{ inputs.project_id }}" ]; then
+            curl -s -f -H "X-Render-Key: $RENDER_KEY" "https://telugu-ai-animation-bot.dharmarahasyamofficial.workers.dev/project/${{ inputs.project_id }}" -o project.json
+          else
+            cp "animation/${{ inputs.project_file }}" project.json
+          fi
+          python -c "import json; p = json.load(open('project.json', encoding='utf-8')); print(len(p['characters']), 'characters,', len(p['scenes']), 'scenes')"
+      - name: Plan voices (fast test, no model)
+        run: python tts/generate_voices.py --project project.json --plan-only
+      - name: Install dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          printf 'torch==2.4.1\ntorchaudio==2.4.1\nsentencepiece==0.2.0\nprotobuf>=4.25,<5\n' > constraints.txt
+          pip install -c constraints.txt torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -c constraints.txt "numpy<2" git+https://github.com/huggingface/parler-tts.git soundfile sentencepiece protobuf
+      - name: Check install
+        run: python -c "from sentencepiece import sentencepiece_model_pb2; import torch, torchaudio; from parler_tts import ParlerTTSForConditionalGeneration; print('install OK')"
+      - name: Generate voices and send to Telegram
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ inputs.chat_id }}
+          SEND_LINES: ${{ inputs.send_lines }}
+        run: python tts/generate_voices.py --project project.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: voices
+          path: out_voice/
