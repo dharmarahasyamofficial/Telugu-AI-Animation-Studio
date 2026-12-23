@@ -33,10 +33,13 @@ jobs:
           printf 'torch==2.4.1\ntorchaudio==2.4.1\n' > constraints.txt
           pip install -c constraints.txt torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -c constraints.txt "numpy<2" git+https://github.com/huggingface/parler-tts.git soundfile sentencepiece
+          pip install -c constraints.txt "protobuf>=5.26.1,<6"
 
       - name: Check install
         run: |
-          python -c "import torch, torchaudio; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__, 'cuda', torch.cuda.is_available()); import torch.jit; print('jit.script', hasattr(torch.jit, 'script')); from parler_tts import ParlerTTSForConditionalGeneration; print('parler_tts import OK')"
+          python -c "import google.protobuf as p; print('protobuf', p.__version__)"
+          python -c "from sentencepiece import sentencepiece_model_pb2; print('sentencepiece protobuf OK')"
+          python -c "import torch, torchaudio; print('torch', torch.__version__, 'torchaudio', torchaudio.__version__); from parler_tts import ParlerTTSForConditionalGeneration; print('parler_tts import OK')"
 
       - name: Generate samples and send to Telegram
         env:
