@@ -26,23 +26,29 @@ jobs:
   render:
     runs-on: ubuntu-latest
     timeout-minutes: 330
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
       - uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
           key: hf-indic-parler-v1
+
       - uses: actions/cache@v4
         with:
           path: voice_cache
           key: voice-cache-${{ github.run_id }}
           restore-keys: voice-cache-
+
       - name: Get project
         env:
           RENDER_KEY: ${{ secrets.RENDER_KEY }}
@@ -54,24 +60,32 @@ jobs:
           fi
           cp project.json animation/project_render.json
           python -c "import json; p = json.load(open('project.json', encoding='utf-8')); print(len(p['characters']), 'characters,', len(p['scenes']), 'scenes')"
+
       - name: Plan voices (fast, no model)
         run: python tts/generate_voices.py --project project.json --plan-only
+
       - name: Install system packages and Telugu font
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core libraqm0 libfribidi0
           echo "Telugu fonts found:"
           fc-list :lang=te family | sort -u
           test -n "$(fc-list :lang=te family)" || (echo "NO TELUGU FONT" && exit 1)
           ffmpeg -hide_banner -filters | grep -E "subtitles" || (echo "FFmpeg has no subtitles filter" && exit 1)
+
       - name: Install Python dependencies
         run: |
           printf 'torch==2.4.1\ntorchaudio==2.4.1\nsentencepiece==0.2.0\nprotobuf>=4.25,<5\n' > constraints.txt
           pip install -c constraints.txt torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -c constraints.txt "numpy<2" git+https://github.com/huggingface/parler-tts.git soundfile sentencepiece protobuf
+          pip install -c constraints.txt Pillow
+          python -c "from PIL import features; assert features.check('raqm'), 'Pillow has no raqm'; print('raqm OK')"
+
       - name: Check install
         run: python -c "from sentencepiece import sentencepiece_model_pb2; import torch, torchaudio; from parler_tts import ParlerTTSForConditionalGeneration; print('install OK')"
+
       - name: Test timeline logic (fast, no model)
         run: python tts/test_timeline.py
+
       - name: Generate voices
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -79,20 +93,28 @@ jobs:
           CHAT_ID: ${{ inputs.chat_id }}
           SEND_LINES: ${{ inputs.send_lines }}
         run: python tts/generate_voices.py --project project.json
+
       - name: Build timeline and subtitles
         run: python tts/build_timeline.py --project project.json --voice-dir out_voice
+
+      - name: Render subtitle images (correct Telugu shaping)
+        run: python tts/make_sub_images.py --dir out_voice/render_in
+
       - name: Install Chromium
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
+
       - name: Render voiced video
         env:
           PROJECT: project_render.json
           FPS: ${{ inputs.fps }}
           SUBS: ${{ inputs.subtitles }}
         run: node render/render_voiced.mjs
+
       - name: Check output
         run: ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,duration -of default=nw=1 out/final.mp4
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -102,6 +124,7 @@ jobs:
             out_voice/voice_manifest.json
             out_voice/render_in/timeline.json
             out_voice/render_in/subs.srt
+
       - name: Send video to Telegram
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -116,6 +139,7 @@ jobs:
           curl -s -f "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" \
             -F chat_id="$CHAT_ID" -F supports_streaming=true \
             -F caption="Voiced render test" -F video=@out/final.mp4
+
       - name: Report failure to Telegram
         if: ${{ failure() }}
         env:
