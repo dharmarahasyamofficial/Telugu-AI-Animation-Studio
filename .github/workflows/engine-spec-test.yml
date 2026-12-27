@@ -1,0 +1,26 @@
+name: Engine spec test
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: "Try any simple prompt, Telugu or English"
+        default: "A farmer walking near a river."
+
+jobs:
+  spec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run tests
+        run: node --test animation/engine/test_scene_spec.mjs
+      - name: Spec for your prompt
+        env:
+          PROMPT: ${{ inputs.prompt }}
+        run: node animation/engine/spec_cli.mjs "$PROMPT"
+      - name: Spec for the voice test project
+        run: node animation/engine/spec_cli.mjs animation/voice_test.json
