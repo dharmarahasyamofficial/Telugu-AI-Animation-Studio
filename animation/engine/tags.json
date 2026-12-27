@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "how_to_extend": "Add a tag to a category string below. Add it to 'current' only when the renderer really draws it. The test checks every tag the rules emit exists here.",
+  "phase": {
+    "quality": "B6", "lighting": "B2", "materials": "B3", "environment": "B2", "weather": "B5",
+    "camera": "B2", "water": "B4", "atmosphere": "B5", "motion": "A2", "emotion": "B2",
+    "composition": "B2", "effects": "B5", "grading": "B6", "period": "B2", "genre": "B2"
+  },
+  "current": "forest outdoor indoor palace village mountains river lake moonlight dry wide-shot close-up natural-walk blinking breathing god-rays floating-dust particles backlight golden-hour daylight vignette filmic",
+  "not_achievable": "photorealistic film-quality high-fidelity realistic-physics",
+  "categories": {
+    "quality": "realistic photorealistic cinematic high-detail physically-based film-quality realistic-scale natural-motion realistic-textures detailed-environment realistic-physics immersive high-fidelity",
+    "lighting": "golden-hour blue-hour sunrise sunset moonlight daylight midday overcast candlelight firelight lightning-light neon indoor-artificial volumetric-light god-rays rim-light soft-light hard-light backlight HDR ambient-light cinematic-lighting contact-shadows ambient-occlusion atmospheric-scattering light-bounce dynamic-exposure",
+    "materials": "PBR metallic non-metallic glossy matte rough smooth transparent translucent reflective wet dry weathered rusty dusty scratched stone wood glass fabric skin leather marble concrete sand soil gold silver brick ceramic plastic leaves hair fur feather",
+    "environment": "forest jungle desert mountains village city ocean river lake waterfall temple palace castle battlefield farmland beach cave space laboratory industrial futuristic underwater indoor outdoor ancient modern airport train-station road",
+    "weather": "clear cloudy foggy misty rainy stormy snowy windy humid thunderstorm lightning monsoon heat-haze",
+    "camera": "wide-shot extreme-wide-shot establishing-shot medium-shot medium-close-up close-up extreme-close-up macro aerial drone birds-eye top-down over-the-shoulder POV low-angle high-angle dutch-angle tracking dolly dolly-in dolly-out dolly-zoom truck pan tilt orbit crane jib steadicam handheld push-in pull-out cinematic-reveal follow parallax rack-focus shallow-depth-of-field deep-focus slow-motion time-lapse silhouette-shot cinematic-transition static",
+    "water": "reflection refraction ripple wave foam splash current wet-surface puddle caustics rain-impact ocean-surface shoreline water-depth-color",
+    "atmosphere": "fog haze smoke dust particles volumetric floating-dust atmospheric-perspective mist sparks embers clouds birds insects",
+    "motion": "natural-walk run jump breathing blinking lip-sync hand-gesture cloth-motion hair-motion wind-motion object-interaction gravity collision weight-shift secondary-motion sit fight",
+    "emotion": "happy sad angry afraid surprised calm peaceful tense suspenseful heroic mysterious dramatic emotional joyful serious confused determined excited",
+    "composition": "rule-of-thirds leading-lines foreground-depth background-depth symmetry silhouette layered-composition visual-balance cinematic-framing negative-space",
+    "effects": "fire lightning-bolt dust-cloud debris energy glow bloom lens-flare heat-distortion motion-blur vignette film-grain rain-fall snow-fall",
+    "grading": "natural warm cool filmic golden muted high-contrast soft-contrast desaturated vibrant teal-orange monochrome realistic-skin-tones dramatic-grade",
+    "period": "prehistoric medieval mythological classical colonial industrial-era contemporary near-future far-future",
+    "genre": "fantasy horror mystery thriller comedy romance drama documentary educational sci-fi adventure children"
+  }
+}
