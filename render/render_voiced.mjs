@@ -6,8 +6,17 @@ import path from "node:path";
 
 const PROJECT = process.env.PROJECT || "project_render.json";
 const FPS = Number(process.env.FPS || 12);
-const W = Number(process.env.WIDTH || 1280);
-const H = Number(process.env.HEIGHT || 720);
+const FORMATS = {
+  "vertical-preview": [720, 1280],
+  "vertical": [1080, 1920],
+  "vertical-hq": [1440, 2560],
+  "horizontal": [1280, 720]
+};
+const FORMAT = process.env.FORMAT || "vertical-preview";
+if (!FORMATS[FORMAT] && !(process.env.WIDTH && process.env.HEIGHT)) throw new Error(`Unknown FORMAT "${FORMAT}". Use: ${Object.keys(FORMATS).join(", ")}`);
+const W = Number(process.env.WIDTH || FORMATS[FORMAT][0]);
+const H = Number(process.env.HEIGHT || FORMATS[FORMAT][1]);
+console.log(`Output format: ${FORMAT} ${W}x${H} (${H > W ? "vertical" : "horizontal"})`);
 const DIR = process.env.VOICE_IN || "out_voice/render_in";
 const OUT = process.env.OUT || "out/final.mp4";
 const BURN = (process.env.SUBS || "yes") === "yes";
@@ -53,6 +62,23 @@ if (fs.existsSync(envPath)) {
   console.log("No envelope.json found: using the old mouth animation.");
 }
 
+// Vertical framing and face fix, applied in memory only (animation/index.html is not changed).
+function patch(label, re, replacer) {
+  const n = (html.match(re) || []).length;
+  if (n) { html = html.replace(re, replacer); console.log(`Patch "${label}": applied (${n})`); }
+  else console.log(`WARNING: patch "${label}" not applied (viewer code differs). The default behaviour is used.`);
+}
+if (H > W) {
+  // In portrait, frame the current speaker instead of the whole cast (the cast would be tiny).
+  patch("vertical framing", /const half = actors\.reduce\(\(m, a\) => Math\.max\(m, Math\.abs\(a\.baseX\)\), 0\) \+ hero \* 0\.7;/,
+    () => "const spk = speaker && actors.find(x => x.name === speaker); const half = (camera.aspect < 1 && spk) ? hero * 0.4 : actors.reduce((m, a) => Math.max(m, Math.abs(a.baseX)), 0) + hero * 0.7;");
+  patch("vertical focus", /const focusX = sp \? sp\.baseX \* \(close \? 0\.9 : 0\.3\) : 0;/,
+    () => "const focusX = sp ? sp.baseX * (camera.aspect < 1 ? 1 : (close ? 0.9 : 0.3)) : 0;");
+}
+// The hair shell used to cover the eyes and eyebrows of human characters.
+patch("visible eyes", /(SphereGeometry\(0\.315, 24, 16, 0, Math\.PI \* 2, 0, Math\.PI \* )0\.55\)/g,
+  (m, pre) => pre + "0.38)");
+
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".glb": "model/gltf-binary", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".hdr": "application/octet-stream" };
 const server = http.createServer((req, res) => {
   const pn = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -92,6 +118,8 @@ if (envelope) {
 await page.goto(`http://localhost:8080/animation/voiced.html?project=${encodeURIComponent(PROJECT)}`);
 const ok = await page.evaluate(() => window.studio.ready);
 if (!ok) throw new Error("Viewer failed to load the project. See browser messages above.");
+console.log("Viewer status:\n" + await page.evaluate(() => document.getElementById("status").textContent));
+console.log("NOTE: characters listed as 'procedural' are placeholder shapes, not realistic human models.");
 const mouthOk = await page.evaluate(() => typeof window.__mouth === "function");
 console.log("Lip sync active in the page:", mouthOk);
 await page.click("#btnPause");
