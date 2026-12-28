@@ -12,8 +12,11 @@ on:
       chat_id:
         description: "Telegram chat ID"
         default: "5088420858"
+      format:
+        description: "vertical-preview (720x1280), vertical (1080x1920), vertical-hq (1440x2560) or horizontal (1280x720)"
+        default: "vertical-preview"
       fps:
-        description: "Frames per second"
+        description: "Frames per second: 12 for previews, 24 or 30 for final"
         default: "12"
       send_lines:
         description: "yes = also send each voice line separately"
@@ -28,6 +31,18 @@ jobs:
     timeout-minutes: 330
     steps:
       - uses: actions/checkout@v4
+      - name: Resolve output format
+        run: |
+          case "${{ inputs.format }}" in
+            vertical-preview) W=720; H=1280 ;;
+            vertical) W=1080; H=1920 ;;
+            vertical-hq) W=1440; H=2560 ;;
+            horizontal) W=1280; H=720 ;;
+            *) echo "Unknown format '${{ inputs.format }}'"; exit 1 ;;
+          esac
+          echo "OUT_W=$W" >> "$GITHUB_ENV"
+          echo "OUT_H=$H" >> "$GITHUB_ENV"
+          echo "Output: ${{ inputs.format }} ${W}x${H} at ${{ inputs.fps }} fps"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -86,7 +101,7 @@ jobs:
       - name: Build timeline and subtitles
         run: python tts/build_timeline.py --project project.json --voice-dir out_voice
       - name: Render subtitle images (correct Telugu shaping)
-        run: python tts/make_sub_images.py --dir out_voice/render_in
+        run: python tts/make_sub_images.py --dir out_voice/render_in --width "$OUT_W" --height "$OUT_H"
       - name: Build lip-sync envelope from the real audio
         continue-on-error: true
         run: python tts/build_envelope.py --dir out_voice/render_in
@@ -97,6 +112,7 @@ jobs:
       - name: Render voiced video
         env:
           PROJECT: project_render.json
+          FORMAT: ${{ inputs.format }}
           FPS: ${{ inputs.fps }}
           SUBS: ${{ inputs.subtitles }}
         run: node render/render_voiced.mjs
@@ -125,7 +141,8 @@ jobs:
           fi
           curl -s -f "https://api.telegram.org/bot${BOT_TOKEN}/sendVideo" \
             -F chat_id="$CHAT_ID" -F supports_streaming=true \
-            -F caption="Voiced render with audio-driven lip sync" -F video=@out/final.mp4
+            -F width="$OUT_W" -F height="$OUT_H" \
+            -F caption="Voiced render, ${{ inputs.format }} ${OUT_W}x${OUT_H}" -F video=@out/final.mp4
       - name: Report failure to Telegram
         if: ${{ failure() }}
         env:
