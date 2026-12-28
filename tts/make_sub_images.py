@@ -55,10 +55,12 @@ def main():
     out = os.path.join(args.dir, "subs")
     os.makedirs(out, exist_ok=True)
 
-    size = max(28, round(H * 0.054))
+    vertical = H > W
+    size = max(28, round(W * 0.062 if vertical else H * 0.054))
     font = ImageFont.truetype(find_font(), size, layout_engine=ImageFont.Layout.RAQM)
     scratch = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
-    max_w = int(W * 0.86)
+    max_w = int(W * (0.78 if vertical else 0.86))
+    bottom_frac = 0.20 if vertical else 0.06   # vertical: keep clear of social-media buttons and caption area
     line_h = int(size * 1.55)
     stroke = max(2, size // 12)
 
@@ -77,7 +79,7 @@ def main():
         img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
         block_h = line_h * len(lines)
-        y = H - int(H * 0.06) - block_h
+        y = H - int(H * bottom_frac) - block_h
         for ln in lines:
             w = d.textlength(ln, font=font)
             d.text(((W - w) / 2, y), ln, font=font, fill=(255, 255, 255, 255),
@@ -98,7 +100,7 @@ def main():
         for name, dur in entries:
             f.write(f"file '{name}'\nduration {dur:.3f}\n")
         f.write(f"file '{entries[-1][0]}'\n")
-    print(f"Subtitle images: {len(cues)} cues, font {os.path.basename(find_font())}, size {size}px, list {len(entries)} entries")
+    print(f"Subtitle images ({W}x{H}{' vertical' if vertical else ''}): {len(cues)} cues, font {os.path.basename(find_font())}, size {size}px, list {len(entries)} entries")
 
 
 main()
