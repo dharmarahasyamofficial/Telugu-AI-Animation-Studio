@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Character lab</title>
+<style>html, body { margin: 0; background: #202428; } canvas { display: block; }</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from "three";
+import { makeFace } from "./engine/face.mjs";
+
+const DEFAULT_ROSTER = [
+  { label: "man 32", opts: { seed: 3, gender: "male", age: 32, skin: 0xb07850, stubble: 0.8 } },
+  { label: "woman 28", opts: { seed: 11, gender: "female", age: 28, skin: 0xd0a07c, eye: 0x2a1a10 } },
+  { label: "boy 8", opts: { seed: 5, gender: "male", age: 8, skin: 0xa06a44 } },
+  { label: "man 68", opts: { seed: 21, gender: "male", age: 68, skin: 0x9a6a48, eye: 0x3a3a2a } }
+];
+const params = new URLSearchParams(location.search);
+const ROSTER = params.get("roster") ? JSON.parse(params.get("roster")) : DEFAULT_ROSTER;
+
+const EXPRESSIONS = [
+  ["neutral", {}], ["jaw open 0.5", { jawOpen: 0.5 }], ["jaw open 1.0", { jawOpen: 1 }], ["smile", { smile: 1 }],
+  ["pucker (oo)", { pucker: 1, jawOpen: 0.25 }], ["angry", { browDown: 1, frown: 0.6 }],
+  ["surprise", { browUp: 1, jawOpen: 0.5 }], ["blink", { blink: 1 }]
+];
+const VIEWS = [["front", 0], ["three-quarter", 0.6], ["profile", 1.5708]];
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x3a4048);
+scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x4a4038, 0.55));
+const key = new THREE.DirectionalLight(0xfff0e0, 2.4); key.position.set(-0.6, 0.55, 1.0); scene.add(key);
+const fill = new THREE.DirectionalLight(0xb8c8ff, 0.7); fill.position.set(0.9, 0.1, 0.6); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffffff, 1.1); rim.position.set(0.3, 0.4, -1.0); scene.add(rim);
+
+const camera = new THREE.PerspectiveCamera(22, 1, 0.05, 10);
+camera.position.set(0, -0.03, 0.70);
+camera.lookAt(0, -0.03, 0);
+
+const faces = ROSTER.map(r => { const f = makeFace(r.opts); f.group.visible = false; scene.add(f.group); return f; });
+
+function panel(face, expr, yaw, x, y, w, h, totalH) {
+  faces.forEach(f => { f.group.visible = f === face; });
+  face.setExpression(expr);
+  face.group.rotation.y = yaw;
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  const gy = totalH - y - h;
+  renderer.setViewport(x, gy, w, h); renderer.setScissor(x, gy, w, h); renderer.setScissorTest(true);
+  renderer.render(scene, camera);
+}
+function labelled(w, h, labels) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"); g.drawImage(renderer.domElement, 0, 0);
+  g.font = "bold 18px Arial"; g.fillStyle = "#fff"; g.strokeStyle = "#000"; g.lineWidth = 4;
+  for (const [t, x, y] of labels) { g.strokeText(t, x, y); g.fillText(t, x, y); }
+  return c.toDataURL("image/png");
+}
+
+const PW = 320, PH = 400;
+window.lab = {
+  roster: ROSTER.map(r => r.label),
+  identities() {
+    const W = PW * faces.length, H = PH * VIEWS.length;
+    renderer.setSize(W, H, false);
+    const labels = [];
+    faces.forEach((f, i) => VIEWS.forEach(([name, yaw], j) => {
+      panel(f, {}, yaw, i * PW, j * PH, PW, PH, H);
+      labels.push([i === 0 ? `${ROSTER[i].label} - ${name}` : ROSTER[i].label, i * PW + 10, j * PH + 24]);
+    }));
+    return labelled(W, H, labels);
+  },
+  expressions(index = 0) {
+    const cols = 4, rows = 2, W = PW * cols, H = PH * rows;
+    renderer.setSize(W, H, false);
+    const labels = [];
+    EXPRESSIONS.forEach(([name, e], k) => {
+      panel(faces[index], e, 0, (k % cols) * PW, Math.floor(k / cols) * PH, PW, PH, H);
+      labels.push([name, (k % cols) * PW + 10, Math.floor(k / cols) * PH + 24]);
+    });
+    return labelled(W, H, labels);
+  },
+  ready: Promise.resolve(true)
+};
+</script>
+</body>
+</html>
