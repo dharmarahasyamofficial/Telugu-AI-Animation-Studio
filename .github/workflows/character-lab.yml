@@ -32,16 +32,12 @@ jobs:
           name: character-lab
           path: out_lab/
       - name: Send sheets to Telegram
+        continue-on-error: true
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT_ID: ${{ inputs.chat_id }}
         run: |
-          curl -s -f "https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto" -F chat_id="$CHAT_ID" -F caption="Identities: front, three-quarter and profile" -F photo=@out_lab/identities.png
-          curl -s -f "https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto" -F chat_id="$CHAT_ID" -F caption="Expressions: jaw, smile, pucker, brows, blink" -F photo=@out_lab/expressions.png
-          curl -s -f "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F chat_id="$CHAT_ID" -F caption="Full-resolution identities sheet" -F document=@out_lab/identities.png
-      - name: Report failure to Telegram
-        if: ${{ failure() }}
-        env:
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ inputs.chat_id }}
-        run: curl -s "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" -d chat_id="$CHAT_ID" -d text="Character lab failed. Check the Actions tab."
+          R="--retry 5 --retry-all-errors --retry-delay 3"
+          curl -s -f $R "https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto" -F chat_id="$CHAT_ID" -F caption="Identities: front, three-quarter and profile" -F photo=@out_lab/identities.png
+          curl -s -f $R "https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto" -F chat_id="$CHAT_ID" -F caption="Expressions: jaw, smile, pucker, brows, blink" -F photo=@out_lab/expressions.png
+          curl -s -f $R "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" -F chat_id="$CHAT_ID" -F caption="Full-resolution identities sheet" -F document=@out_lab/identities.png
