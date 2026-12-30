@@ -38,9 +38,9 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x3a4048);
 scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x4a4038, 0.55));
-const key = new THREE.DirectionalLight(0xfff0e0, 2.4); key.position.set(-0.6, 0.55, 1.0); scene.add(key);
-const fill = new THREE.DirectionalLight(0xb8c8ff, 0.7); fill.position.set(0.9, 0.1, 0.6); scene.add(fill);
-const rim = new THREE.DirectionalLight(0xffffff, 1.1); rim.position.set(0.3, 0.4, -1.0); scene.add(rim);
+scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x4a4038, 0.8));
+const key = new THREE.DirectionalLight(0xfff0e0, 2.0); key.position.set(-0.25, 0.45, 1.0); scene.add(key);
+const fill = new THREE.DirectionalLight(0xb8c8ff, 1.2); fill.position.set(0.7, 0.1, 0.8); scene.add(fill);
 
 const camera = new THREE.PerspectiveCamera(22, 1, 0.05, 10);
 camera.position.set(0, -0.03, 0.70);
