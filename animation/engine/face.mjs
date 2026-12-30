@@ -82,8 +82,8 @@ function buildBumps(P) {
   add(0.060, -0.085, 0.0, 0.018, 0.028, 0.045, 0.011 * jaw);    // jaw angles
   add(0.060, 0.040, 0.04, 0.020, 0.030, 0.040, -0.004);         // temples
   if (e > 0) {
-    add(0.030, -0.052, null, 0.0055, 0.024, F, -0.0085 * e);    // nasolabial folds
-    add(0.032, -0.014, null, 0.015, 0.006, F, -0.0060 * e);     // eye bags
+    add(0.031, -0.052, null, 0.0085, 0.024, F, -0.0050 * e);    // nasolabial folds
+    add(0.032, -0.014, null, 0.016, 0.007, F, -0.0040 * e);     // eye bags
   }
   return B;
 }
