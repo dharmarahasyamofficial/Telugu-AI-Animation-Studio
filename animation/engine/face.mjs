@@ -257,7 +257,7 @@ export function makeFace(opts = {}) {
     const piv = new THREE.Group(); piv.position.set(x, y, z);
     const eye = new THREE.Mesh(eyeGeo, eyeMat); piv.add(eye); group.add(piv); eyes.push(piv);
     const lidPiv = new THREE.Group(); lidPiv.position.set(x, y, z); lidPiv.rotation.x = LID_OPEN;
-    const lid = new THREE.Mesh(lidGeo, lidMat); lid.castShadow = true; lidPiv.add(lid); group.add(lidPiv); lids.push(lidPiv);
+    const lid = new THREE.Mesh(lidGeo, lidMat); lid.scale.set(1.22, 1.0, 1.22); lid.castShadow = true; lidPiv.add(lid); group.add(lidPiv); lids.push(lidPiv);
   }
 
   // ears
