@@ -64,7 +64,7 @@ function buildBumps(P) {
   add(0.033, 0.0, null, 0.017, 0.012, F, -0.0095);              // eye sockets
   add(0.032, 0.021, null, 0.030, 0.0085, F, 0.0075 * brow);     // brow ridge
   add(0, 0.014, null, 0.014, 0.011, F, 0.003 * brow, false);    // glabella
-  add(0, -0.010, null, 0.0075, 0.030, F, 0.011 * nose, false);  // nose bridge
+  add(0, -0.010, null, 0.0115, 0.030, F, 0.0085 * nose, false); // nose bridge
   add(0, -0.040, null, 0.0105, 0.0105, F, 0.0175 * nose, false); // nose tip
   add(0, -0.050, null, 0.0075, 0.0065, F, 0.0050 * nose, false); // under the tip
   add(0.0165, -0.045, null, 0.0085, 0.0085, F, 0.0075 * P.noseW); // nostril wings
